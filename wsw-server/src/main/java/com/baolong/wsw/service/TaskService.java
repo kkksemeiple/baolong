@@ -74,6 +74,7 @@ public class TaskService {
     private final AuditService auditService;
     private final com.baolong.wsw.mapper.DisputeMapper disputeMapper;
     private final MessageService messageService;
+    private final com.baolong.wsw.mapper.AdminOpLogMapper adminOpLogMapper;
 
     /** 取消方标识，用于信誉评分归责 */
     private static final String BY_PUBLISHER = "PUBLISHER";
@@ -254,9 +255,16 @@ public class TaskService {
             claim.setStatus("IN_PROGRESS");
             claim.setClaimedAt(LocalDateTime.now());
             claimMapper.insert(claim);
-        } else if (claimMapper.reopenForClaim(taskId, userId) == 0) {
-            // 旧记录不是 CANCELLED（正常流程不会出现），回滚本次抢单，避免状态错乱
-            throw BizException.conflict("接单记录状态异常，请刷新后重试");
+        } else {
+            // 复用之前先把「上一次放弃」留痕：task_claim 只有一行，
+            // reopenForClaim 会用新接单方覆盖 claimer_id，旧记录就彻底没了。
+            // 不留痕的后果是「放弃 → 别人再抢 → 我的取消记录清零」，
+            // 信誉里的取消率再也算不到这次放弃。所以这里先写一条操作日志归档。
+            archiveAbandonedClaim(existing, taskId);
+            if (claimMapper.reopenForClaim(taskId, userId) == 0) {
+                // 旧记录不是 CANCELLED（正常流程不会出现），回滚本次抢单，避免状态错乱
+                throw BizException.conflict("接单记录状态异常，请刷新后重试");
+            }
         }
 
         notificationService.pushTask(task.getPublisherId(), "有人接了你的任务",
@@ -266,6 +274,37 @@ public class TaskService {
         messageService.ensureForTask(taskId);
 
         return toVO(require(taskId), userId);
+    }
+
+    /**
+     * 把「即将被复用覆盖」的接单记录归档到操作日志。
+     * <p>为什么必须归档：{@code task_claim} 上有 {@code uk_task_id}，一个任务只有一行；
+     * 放弃后退回大厅被新的人接走时，{@code reopenForClaim} 会把 {@code claimer_id} 改成新接单方，
+     * 上一次放弃（谁、何时、原因）就从库里消失了。信誉的取消率依赖这条记录，
+     * 不归档等于「放弃一次、别人再抢、违约记录清零」。
+     * <p>归档失败不影响接单主流程（只记 warn），但正常情况下都能写进去。
+     */
+    private void archiveAbandonedClaim(TaskClaim claim, Long taskId) {
+        if (claim == null || !ClaimStatus.CANCELLED.name().equals(claim.getStatus())) {
+            return;
+        }
+        try {
+            com.baolong.wsw.entity.AdminOpLog record = new com.baolong.wsw.entity.AdminOpLog();
+            // 这里借用操作日志表做「不可变审计流水」：admin_id 记的是操作人（即放弃者），
+            // action 用 CLAIM_ABANDON 表明是系统自动归档而不是管理员操作。
+            record.setAdminId(claim.getClaimerId());
+            record.setAction("CLAIM_ABANDON");
+            record.setTarget("TASK:" + taskId);
+            record.setDetail("任务 #" + taskId + " 原接单方(uid=" + claim.getClaimerId() + ")已放弃"
+                    + (claim.getCancelBy() == null ? "" : "，责任方=" + claim.getCancelBy())
+                    + (claim.getCancelReason() == null ? "" : "，原因=" + claim.getCancelReason())
+                    + "；该任务被新接单方重新接取");
+            record.setCreatedAt(LocalDateTime.now());
+            adminOpLogMapper.insert(record);
+        } catch (Exception e) {
+            log.warn("放弃记录留痕失败: taskId={}, claimerId={}", taskId,
+                    claim == null ? null : claim.getClaimerId(), e);
+        }
     }
 
     /** 承接人提交完成 */
@@ -385,16 +424,12 @@ public class TaskService {
         if (rows == 0) {
             throw BizException.of(ResultCode.TASK_STATUS_INVALID);
         }
-        // 幂等键里要放「这一次接单」的 id，而不是任务 id：
-        // 否则同一个任务被同一个接单方放弃第二次（退回大厅后又被接、又放弃）时，
-        // 违约金与补偿都会被当成重复请求跳过 —— 白放弃不罚钱。
-        TaskClaim activeClaim = claimMapper.selectOne(Wrappers.<TaskClaim>lambdaQuery()
-                .eq(TaskClaim::getTaskId, taskId)
-                .ne(TaskClaim::getStatus, ClaimStatus.CANCELLED.name())
-                .orderByDesc(TaskClaim::getId)
-                .last("LIMIT 1"));
-        long originId = activeClaim != null && activeClaim.getId() != null
-                ? activeClaim.getId() : taskId;
+        // 幂等键必须区分「第几次放弃」，不能用接单记录 id：
+        // 放弃后 task_claim 那行会被下一次接单复用（id 不变），
+        // 用 claim.id 会让同一任务的第二次放弃被当成重复请求跳过 —— 白放弃不罚钱。
+        // 这里改用「任务 id + 当前乐观锁版本」：接单与退回大厅各会 +1 版本，
+        // 因此每个「接单→放弃」回合都不一样，既唯一又能追溯到具体回合。
+        long originId = taskId * 1_000_000L + (task.getVersion() == null ? 0L : task.getVersion());
         claimMapper.cancel(taskId, reason, BY_CLAIMER);
         // 注意：这里**不解冻**。任务是退回大厅等别人接，报酬还得继续冻结着，
         // 否则发布人可能把钱花掉，等下一个接单方完成时没钱可付。
