@@ -2,7 +2,8 @@
 /**
  * 数据看板（AD-05）
  *
- * 关键恒等式：流通量 + 冻结量 + 欠款 = 累计发行 − 累计回收
+ * 关键恒等式：流通量 + 冻结量 = 累计发行 − 累计回收 + 欠款
+ * 欠款是平台应收，不属于流通货币，必须放在等式右侧。
  * 趋势图用纯 CSS 柱状图实现，避免引入图表库依赖。
  */
 import { computed, onMounted, ref } from 'vue'
@@ -15,12 +16,8 @@ const overview = ref<AdminOverview | null>(null)
 const trend = ref<TrendPoint[]>([])
 const loading = ref(false)
 
-/** 恒等式是否成立：流通 + 冻结 + 欠款 == 发行 − 回收 */
-const balanced = computed(() => {
-  const o = overview.value
-  if (!o) return true
-  return o.coinCirculating + o.coinFrozen + o.coinDebt === o.coinIssued - o.coinRecycled
-})
+/** 恒等式是否成立：由后端统一计算（流通 + 冻结 = 发行 − 回收 + 欠款） */
+const balanced = computed(() => overview.value?.balanced ?? true)
 
 /** 趋势图最大值，用于计算柱高百分比 */
 const maxValue = computed(() => {
@@ -111,15 +108,16 @@ onMounted(load)
         class="mt-16"
       >
         <template #title>
-          恒等式校验：流通 {{ overview.coinCirculating }} + 冻结 {{ overview.coinFrozen }} +
+          恒等式校验：流通 {{ overview.coinCirculating }} + 冻结 {{ overview.coinFrozen }} =
+          {{ overview.coinCirculating + overview.coinFrozen }}，
+          发行 {{ overview.coinIssued }} − 回收 {{ overview.coinRecycled }} +
           欠款 {{ overview.coinDebt }} =
-          {{ overview.coinCirculating + overview.coinFrozen + overview.coinDebt }}，
-          发行 {{ overview.coinIssued }} − 回收 {{ overview.coinRecycled }} =
-          {{ overview.coinIssued - overview.coinRecycled }}
+          {{ overview.coinIssued - overview.coinRecycled + overview.coinDebt }}
         </template>
         <template #default>
           发行 = 注册赠送 + 管理员发币 + 正向冲正；回收 = 违约金扣罚 + 负向冲正。
-          冲正也算在内，否则做过一次冲正后两边必然差出冲正金额。
+          欠款是平台应收（罚金中尚未扣到的部分），不属于流通货币，所以加在等式右侧；
+          旧写法把它加在左侧，会让每笔欠款 D 的两边相差 2D。
         </template>
       </el-alert>
     </el-card>

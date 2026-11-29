@@ -1,6 +1,7 @@
 {
   "AdminOverview": {
     "fields": [
+      "balanced",
       "coinCirculating",
       "coinDebt",
       "coinFrozen",

@@ -114,9 +114,14 @@ public class AdminService {
             debt += nullToZero(account.getDebt());
         }
 
+        // 欠款是平台应收，不是流通货币：恒等式为
+        // 流通 + 冻结 = 发行 − 回收 + 欠款（见 LedgerMath）。
+        // 旧写法把欠款加在左边，会让每笔欠款 D 两边相差 2D。
+        boolean balanced = com.baolong.wsw.algorithm.LedgerMath.balanced(
+                circulating, frozen, debt, coinIssued, coinRecycled);
         return new AdminDto.OverviewVO(userCount, taskCount, postCount,
                 finishRate, disputeRate,
-                coinIssued, circulating, frozen, coinRecycled, debt);
+                coinIssued, circulating, frozen, coinRecycled, debt, balanced);
     }
 
     /** 百分比，保留一位小数 */

@@ -32,8 +32,13 @@ public final class AdminDto {
             long coinFrozen,
             /** 累计回收（违约金等） */
             long coinRecycled,
-            /** 欠款总额 */
-            long coinDebt
+            /** 欠款总额（平台应收，不属于流通货币） */
+            long coinDebt,
+            /**
+             * 账务恒等式是否成立：{@code 流通 + 冻结 = 发行 − 回收 + 欠款}。
+             * <p>由后端统一计算，避免前端各自实现一套公式后再次写错。
+             */
+            boolean balanced
     ) {
     }
 

@@ -550,6 +550,8 @@ export interface AdminOverview {
   coinRecycled: number
   /** 欠款总额 */
   coinDebt: number
+  /** 账务恒等式是否成立（流通 + 冻结 = 发行 − 回收 + 欠款） */
+  balanced: boolean
 }
 
 /** 趋势数据点 */
