@@ -43,12 +43,13 @@ function passwordStrength(value: string): number {
 }
 
 /**
- * 手机号输入归一化：只保留数字，去掉粘贴进来的 +86 / 空格 / 横线，最多 11 位。
- * 不这样做的话，粘贴「+86 159 3243 2165」会直接报"手机号格式不正确"，
- * 用户会以为是号码本身有问题。
+ * 手机号输入归一化：只保留数字、去掉粘贴进来的 +86 / 空格 / 横线 / 括号，最多留 11 位。
+ * 粘贴「+86 159 3243 2165」→ 8615932432165 → 去掉前缀 86 → 15932432165。
+ * 传参优先用事件里的值，兼容 v-model 的更新时机差异。
  */
-function normalizePhone() {
-  form.phone = form.phone.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
+function normalizePhone(value?: string) {
+  const raw = typeof value === 'string' ? value : form.phone
+  form.phone = raw.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
 }
 
 const rules: FormRules = {
@@ -164,13 +165,14 @@ async function handleRegister() {
           </el-form-item>
 
           <el-form-item label="手机号" prop="phone">
+            <!-- 不要加 maxlength：粘贴「+86 159 3243 2165」时会先把前 11 个字符截断（+86 159 324），
+                 再交给 normalizePhone 就只剩 6 位数字。这里让 normalizePhone 自己去重、去符号、截 11 位。 -->
             <el-input
-            v-model="form.phone"
-            maxlength="11"
-            placeholder="11 位手机号，例如 15932432165"
-            clearable
-            @input="normalizePhone"
-          />
+              v-model="form.phone"
+              placeholder="粘贴手机号即可，会自动去掉 +86、空格和横线"
+              clearable
+              @input="normalizePhone"
+            />
           </el-form-item>
 
           <el-form-item label="密码" prop="password">

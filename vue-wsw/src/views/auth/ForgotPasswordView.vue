@@ -30,9 +30,10 @@ const resetFormRef = ref<FormInstance>()
 const accountForm = reactive({ username: '', phone: '' })
 const resetForm = reactive({ newPassword: '', confirmPassword: '' })
 
-/** 手机号归一化：只留数字、去掉 +86/空格/横线、最多 11 位（与注册页同一套处理） */
-function normalizePhone() {
-  accountForm.phone = accountForm.phone.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
+/** 手机号归一化：只留数字、去掉 +86/空格/横线/括号、最多 11 位（与注册页同一套处理） */
+function normalizePhone(value?: string) {
+  const raw = typeof value === 'string' ? value : accountForm.phone
+  accountForm.phone = raw.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
 }
 
 const accountRules: FormRules = {
@@ -135,10 +136,10 @@ async function handleReset() {
           </el-form-item>
 
           <el-form-item label="注册手机号" prop="phone">
+            <!-- 不加 maxlength：否则粘贴带 +86 的号码会先被截断，再归一化就只剩几位数字 -->
             <el-input
               v-model="accountForm.phone"
-              placeholder="注册时填写的手机号"
-              maxlength="11"
+              placeholder="粘贴手机号即可，会自动去掉 +86、空格和横线"
               clearable
               @input="normalizePhone"
               @keyup.enter="handleVerify"
