@@ -42,6 +42,15 @@ function passwordStrength(value: string): number {
   return Math.min(score, 4)
 }
 
+/**
+ * 手机号输入归一化：只保留数字，去掉粘贴进来的 +86 / 空格 / 横线，最多 11 位。
+ * 不这样做的话，粘贴「+86 159 3243 2165」会直接报"手机号格式不正确"，
+ * 用户会以为是号码本身有问题。
+ */
+function normalizePhone() {
+  form.phone = form.phone.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
+}
+
 const rules: FormRules = {
   username: [
     { required: true, message: '请输入账号', trigger: 'blur' },
@@ -60,8 +69,8 @@ const rules: FormRules = {
     { required: true, message: '请设置密码', trigger: 'blur' },
     {
       validator: (_rule, value: string, callback) => {
-        if (!value || value.length < 8 || value.length > 20) {
-          callback(new Error('密码长度为 8-20 位'))
+        if (!value || value.length < 8 || value.length > 32) {
+          callback(new Error('密码长度为 8-32 位'))
           return
         }
         if (!/[a-zA-Z]/.test(value) || !/\d/.test(value)) {
@@ -155,11 +164,17 @@ async function handleRegister() {
           </el-form-item>
 
           <el-form-item label="手机号" prop="phone">
-            <el-input v-model="form.phone" placeholder="用于接收登录与安全提醒" clearable />
+            <el-input
+            v-model="form.phone"
+            maxlength="11"
+            placeholder="11 位手机号，例如 15932432165"
+            clearable
+            @input="normalizePhone"
+          />
           </el-form-item>
 
           <el-form-item label="密码" prop="password">
-            <el-input v-model="form.password" type="password" placeholder="8-20 位，含字母和数字" show-password />
+            <el-input v-model="form.password" type="password" placeholder="8-32 位，含字母和数字" show-password />
             <div v-if="form.password" class="strength">
               <span
                 v-for="i in 4"

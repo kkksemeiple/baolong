@@ -30,7 +30,8 @@ public final class AuthDto {
             @Size(max = 20, message = "昵称最多 20 字")
             String nickname,
 
-            @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确")
+            // 中国大陆手机号标准写法：11 位、1 开头、第二位 3~9（与前端 /^1[3-9]\d{9}$/ 完全一致）
+            @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
             String phone,
 
             String studentNo
@@ -78,14 +79,16 @@ public final class AuthDto {
     /** 忘记密码：先核对手机号，前端第二步再提交新密码 */
     public record ForgotReq(
             @NotBlank(message = "请填写登录名") String username,
-            @NotBlank(message = "请填写手机号") String phone
+            @NotBlank(message = "请填写手机号")
+            @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone
     ) {
     }
 
     /** 重置密码 */
     public record ResetReq(
             @NotBlank(message = "请填写登录名") String username,
-            @NotBlank(message = "请填写手机号") String phone,
+            @NotBlank(message = "请填写手机号")
+            @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone,
             @NotBlank @Size(min = 8, max = 32, message = "新密码 8~32 位") String newPassword
     ) {
     }

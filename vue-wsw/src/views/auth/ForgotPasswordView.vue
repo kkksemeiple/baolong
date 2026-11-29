@@ -30,6 +30,11 @@ const resetFormRef = ref<FormInstance>()
 const accountForm = reactive({ username: '', phone: '' })
 const resetForm = reactive({ newPassword: '', confirmPassword: '' })
 
+/** 手机号归一化：只留数字、去掉 +86/空格/横线、最多 11 位（与注册页同一套处理） */
+function normalizePhone() {
+  accountForm.phone = accountForm.phone.replace(/\D/g, '').replace(/^86/, '').slice(0, 11)
+}
+
 const accountRules: FormRules = {
   username: [{ required: true, message: '请输入登录名', trigger: 'blur' }],
   phone: [
@@ -135,6 +140,7 @@ async function handleReset() {
               placeholder="注册时填写的手机号"
               maxlength="11"
               clearable
+              @input="normalizePhone"
               @keyup.enter="handleVerify"
             />
           </el-form-item>

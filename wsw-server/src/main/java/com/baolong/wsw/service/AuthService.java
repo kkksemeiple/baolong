@@ -94,7 +94,7 @@ public class AuthService {
         // 不填或全是空格时用登录名兜底，避免往 nickname（NOT NULL）里塞空值。
         String nickname = req.nickname() == null ? "" : req.nickname().trim();
         user.setNickname(nickname.isEmpty() ? username : nickname);
-        user.setPhone(req.phone());
+        user.setPhone(req.phone() == null ? null : req.phone().trim());
         user.setStudentNo(req.studentNo());
         user.setRole(UserRole.USER.name());
         user.setStatus(UserStatus.NORMAL.name());

@@ -39,7 +39,7 @@ public final class UserCenterDto {
     public record UpdateProfileReq(
             @Size(max = 20, message = "昵称最多 20 字") String nickname,
             String avatar,
-            @Pattern(regexp = "^1\\d{10}$", message = "手机号格式不正确") String phone,
+            @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone,
             @Size(max = 200, message = "个人简介最多 200 字") String intro,
             List<String> tags,
             Boolean recommendEnabled
