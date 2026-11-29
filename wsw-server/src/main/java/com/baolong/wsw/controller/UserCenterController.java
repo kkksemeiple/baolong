@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * 个人中心接口（对应前端 {@code src/api/user.ts}）。
@@ -116,6 +117,24 @@ public class UserCenterController {
     @GetMapping("/me/wallet")
     public Result<UserCenterDto.WalletVO> wallet() {
         return Result.ok(userCenterService.wallet(AuthContext.requireUserId()));
+    }
+
+    /**
+     * 偿还违约金欠款。
+     * <p>请求体可带 {@code amount} 指定金额，不传则「能还多少还多少」。
+     * 还清后自动解除接单/发布限制。
+     */
+    @PostMapping("/me/wallet/debt/repay")
+    public Result<Map<String, Object>> repayDebt(
+            @RequestBody(required = false) Map<String, Object> body) {
+        Long userId = AuthContext.requireUserId();
+        long amount = 0L;
+        Object raw = body == null ? null : body.get("amount");
+        if (raw instanceof Number number) {
+            amount = number.longValue();
+        }
+        long paid = walletService.repayDebt(userId, amount);
+        return Result.ok(Map.of("paid", paid, "wallet", userCenterService.wallet(userId)));
     }
 
     /** 资金流水（游标分页，可按类型筛选） */

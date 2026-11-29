@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 /**
  * 登录页（UA-02）
  *
@@ -33,7 +33,7 @@ const rules: FormRules = {
   username: [{ required: true, message: '请输入账号', trigger: 'blur' }],
   password: [
     { required: true, message: '请输入密码', trigger: 'blur' },
-    { min: 8, max: 32, message: '密码长度为 8-32 位', trigger: 'blur' },
+    { min: 8, max: 20, message: '密码长度为 8-20 位', trigger: 'blur' },
   ],
 }
 

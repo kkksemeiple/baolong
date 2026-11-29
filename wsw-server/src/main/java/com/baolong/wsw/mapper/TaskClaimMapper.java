@@ -73,6 +73,20 @@ public interface TaskClaimMapper extends BaseMapper<TaskClaim> {
             """)
     int reopenForClaim(@Param("taskId") Long taskId, @Param("claimerId") Long claimerId);
 
+    /**
+     * 发布人打回重做：SUBMITTED → IN_PROGRESS。
+     * <p>必须同步回退接单记录，否则接单方重新提交时 {@link #submit} 的
+     * {@code AND status = 'IN_PROGRESS'} 条件不成立（影响 0 行、旧凭证被保留），
+     * 而且 {@code submitted_at} 仍停在第一次提交的时间，超时自动确认会按旧时间提前结算。
+     */
+    @Update("""
+            UPDATE task_claim
+               SET status = 'IN_PROGRESS'
+             WHERE task_id = #{taskId}
+               AND status = 'SUBMITTED'
+            """)
+    int reopenForRework(@Param("taskId") Long taskId);
+
     /** 任务取消 / 过期：记录置 CANCELLED 并标明责任方 */
     @Update("""
             UPDATE task_claim

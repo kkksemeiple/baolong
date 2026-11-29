@@ -189,7 +189,11 @@ public final class TaskDto {
             Long maxReward,
             /** latest / reward / deadline / recommend */
             String sort,
-            Long cursor,
+            /**
+             * 游标。不同排序的游标格式不同（由后端生成、前端只负责原样回传）：
+             * 最新=任务 id；报酬="报酬_id"；截止时间="epochSecond_id"。
+             */
+            String cursor,
             Integer size
     ) {
     }

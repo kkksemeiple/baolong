@@ -22,7 +22,7 @@ public final class AuthDto {
             String username,
 
             @NotBlank(message = "请填写密码")
-            @Size(min = 8, max = 32, message = "密码 8~32 位")
+            @Size(min = 8, max = 20, message = "密码 8~20 位")
             String password,
 
             // 昵称可选：不填时服务层用登录名兜底（与注册页「不填则默认使用账号」一致），
@@ -72,7 +72,7 @@ public final class AuthDto {
     /** 修改密码 */
     public record ChangePasswordReq(
             @NotBlank(message = "请填写原密码") String oldPassword,
-            @NotBlank @Size(min = 8, max = 32, message = "新密码 8~32 位") String newPassword
+            @NotBlank @Size(min = 8, max = 20, message = "新密码 8~20 位") String newPassword
     ) {
     }
 
@@ -89,7 +89,8 @@ public final class AuthDto {
             @NotBlank(message = "请填写登录名") String username,
             @NotBlank(message = "请填写手机号")
             @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone,
-            @NotBlank @Size(min = 8, max = 32, message = "新密码 8~32 位") String newPassword
+            /** 与登录页保持一致：8~20 位，否则重置后登录页连提交都发不出去 */
+            @NotBlank @Size(min = 8, max = 20, message = "新密码 8~20 位") String newPassword
     ) {
     }
 

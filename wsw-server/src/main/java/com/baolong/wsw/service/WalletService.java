@@ -87,6 +87,78 @@ public class WalletService {
 
     // ------------------------------------------------------------------ 记账
 
+    /**
+     * 偿还欠款。
+     * <p>只从「可用余额」里扣，不产生新欠款；可用余额和欠款同额减少，
+     * 所以不改变「可用 - 欠款」，流水金额记 0，仅留下还款凭证。
+     *
+     * @param requested 想还多少；传 0 或负数表示「能还多少还多少」
+     * @return 实际偿还金额
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public long repayDebt(Long userId, long requested) {
+        WalletAccount account = requireAccount(userId);
+        long debt = account.getDebt() == null ? 0 : account.getDebt();
+        if (debt <= 0) {
+            return 0;
+        }
+        long available = account.getAvailable() == null ? 0 : account.getAvailable();
+        long target = requested <= 0 ? debt : Math.min(requested, debt);
+        long pay = Math.min(target, available);
+        if (pay <= 0) {
+            throw BizException.badRequest("可用余额不足，无法偿还欠款");
+        }
+        if (accountMapper.repayDebt(userId, pay) == 0) {
+            throw BizException.conflict("余额或欠款已变化，请刷新后重试");
+        }
+        // 还款不改变「可用 - 欠款」，金额记 0；originType 传 null，idem_key 留空，
+        // 由条件 UPDATE 本身保证并发安全，不占用幂等键。
+        record(userId, TransType.REPAY, BizType.ADMIN, null, "偿还欠款", 0, null, null,
+                "偿还欠款 " + pay + " 屋币");
+        if (accountMapper.clearDebtDue(userId) == 0) {
+            // 没还清就保留原期限；影响 0 行是正常情况，不是错误
+            log.debug("欠款未结清，保留补齐期限: userId={}", userId);
+        }
+        return pay;
+    }
+
+    /** 违约金欠款登记 7 天补齐期限（已有期限不覆盖） */
+    @Transactional(rollbackFor = Exception.class)
+    public void markDebtDue(Long userId, int days) {
+        if (days <= 0) {
+            return;
+        }
+        accountMapper.markDebtDue(userId, days);
+    }
+
+    /**
+     * 是否处于「违约金未补齐」的限制期。
+     * <p>返回 null 表示不受限；否则返回账户（调用方可以读到截止时间用于提示）。
+     */
+    public WalletAccount debtRestriction(Long userId) {
+        WalletAccount account = findAccount(userId);
+        if (account == null) {
+            return null;
+        }
+        long debt = account.getDebt() == null ? 0 : account.getDebt();
+        if (debt > 0 && account.getDebtDueAt() != null) {
+            return account;
+        }
+        return null;
+    }
+
+    /** 受限账户不允许接单 / 发布任务 */
+    public void requireNoDebtRestriction(Long userId) {
+        WalletAccount account = debtRestriction(userId);
+        if (account == null) {
+            return;
+        }
+        String due = account.getDebtDueAt().format(
+                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
+        throw BizException.badRequest("你还有 " + account.getDebt()
+                + " 屋币违约金未补齐，请在 " + due + " 前还清，期间无法接单或发布任务");
+    }
+
     /** 管理员发币 / 注册赠送 */
     @Transactional(rollbackFor = Exception.class)
     public void grant(Long userId, long amount, BizType bizType, Long bizId,
@@ -291,7 +363,10 @@ public class WalletService {
         tx.setRemark(remark);
         tx.setOriginType(originType);
         tx.setOriginId(originId);
-        tx.setIdemKey(idemKey(type, originType, originId, userId));
+        // 没有业务来源时留空：MySQL 的唯一索引允许多个 NULL，
+        // 还款这类「不参与幂等」的流水才能重复写入。
+        tx.setIdemKey(originType == null || originId == null
+                ? null : idemKey(type, originType, originId, userId));
         tx.setCreatedAt(LocalDateTime.now());
         txMapper.insert(tx);
     }

@@ -65,12 +65,11 @@ async function load() {
 
 /* ---------------- 收到的报价（仅发布方） ---------------- */
 const bargains = ref<BargainRecordItem[]>([])
-const pendingBargains = computed(() => bargains.value.filter((b) => b.status === 'PENDING'))
 
 async function loadBargains() {
-  // 只有发布方、且任务还没被接走时才需要看报价
+  // 只有发布方需要看报价；不再要求任务必须处于 OPEN，
+  // 已经被接单/取消后也保留完整的议价历史，方便事后核对。
   if (!task.value || task.value.publisherId !== userStore.user?.id) return
-  if (task.value.status !== 'OPEN') return
   try {
     bargains.value = await taskApi.fetchBargains(task.value.id)
   } catch {
@@ -107,9 +106,16 @@ function requireLogin(): boolean {
 /* ---------------- 接单 ---------------- */
 async function handleClaim() {
   if (!requireLogin() || !task.value) return
+  // 接单人必须已完成实名认证；先在前端拦一道，避免用户确认后才收到后端错误
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('接单前必须完成实名认证，先去「账号设置」提交认证')
+    router.push('/settings')
+    return
+  }
   try {
     await ElMessageBox.confirm(
-      `确认接取「${task.value.title}」吗？接单后请按时完成，无故放弃会扣信用分。`,
+      `确认接取「${task.value.title}」吗？接单后请按时完成，`
+        + '无故放弃会扣成交额 10% 的违约金，余额不足会记欠款，7 天内不补齐将被永久封禁。',
       '接取任务',
       { type: 'warning', confirmButtonText: '确认接单' },
     )
@@ -269,9 +275,13 @@ async function doCancel() {
 /* ---------------- 放弃任务 ---------------- */
 async function doAbandon() {
   if (!task.value) return
+  // 违约金 = 成交额 10%，平台与发布人各一半；余额不足记欠款，7 天内补齐
+  const penalty = Math.max(1, Math.round(task.value.reward * 0.1))
   try {
     await ElMessageBox.confirm(
-      '放弃后任务会重新回到大厅，多次无故放弃会影响信用分。确定放弃吗？',
+      `放弃后任务会重新回到大厅。违约金为成交额的 10%（约 ${penalty} 屋币），`
+        + '平台与发布人各分一半；余额不足会记欠款，需在 7 天内补齐，'
+        + '期间无法接单或发布任务，逾期未补齐将永久封禁且实名身份无法再次注册。确定放弃吗？',
       '放弃任务',
       { type: 'warning' },
     )
@@ -416,19 +426,39 @@ onMounted(load)
           </el-descriptions>
         </section>
 
-        <!-- 收到的报价：只有发布方在本任务还没被接走时看得到 -->
-        <section v-if="isPublisher && pendingBargains.length" class="block">
+        <!-- 收到的报价：发布方可以看到全部报价（含已同意/拒绝/失效），方便横向比价 -->
+        <section v-if="isPublisher && bargains.length" class="block">
           <h3 class="block-title">
             收到的报价
-            <span class="block-sub">同意后任务报酬会按新金额调整，冻结额同步变化</span>
+            <span class="block-sub">共 {{ bargains.length }} 条，按信誉分与完成单数比价</span>
           </h3>
-          <div v-for="b in pendingBargains" :key="b.id" class="bargain-row">
+          <div
+            v-for="b in bargains"
+            :key="b.id"
+            class="bargain-row"
+            :class="{ 'bargain-done': b.status !== 'PENDING' }"
+          >
+            <el-avatar :size="32" :src="b.fromAvatar ?? undefined">
+              {{ b.fromNickname?.slice(0, 1) ?? '?' }}
+            </el-avatar>
             <div class="bargain-main">
               <span class="bargain-user">{{ b.fromNickname || '匿名用户' }}</span>
+              <span class="bargain-meta">
+                信誉分 {{ b.fromCreditScore }} · 完成 {{ b.fromFinishedCount }} 单
+              </span>
               <span class="bargain-amount">{{ b.amount }} WB</span>
+              <el-tag
+                size="small"
+                :type="b.status === 'ACCEPTED' ? 'success' : b.status === 'PENDING' ? 'warning' : 'info'"
+              >
+                {{ b.statusLabel }}
+              </el-tag>
               <span class="bargain-time">{{ formatDateTime(b.createdAt) }}</span>
             </div>
-            <div class="bargain-actions">
+            <div
+              v-if="task.status === 'OPEN' && b.status === 'PENDING'"
+              class="bargain-actions"
+            >
               <el-button size="small" type="primary" @click="respondBargain(b, true)">同意</el-button>
               <el-button size="small" @click="respondBargain(b, false)">拒绝</el-button>
             </div>
@@ -601,7 +631,12 @@ onMounted(load)
       />
       <el-form label-position="top">
         <el-form-item label="我希望的金额（WB）">
-          <el-input-number v-model="bargainForm.amount" :min="1" :max="500" class="w-full" />
+          <el-input-number
+            v-model="bargainForm.amount"
+            :min="1"
+            :max="Math.max(1, Math.floor((task?.reward ?? 1) * 1.5))"
+            class="w-full"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -779,11 +814,22 @@ onMounted(load)
   border-radius: 8px;
 }
 
+/* 已同意 / 已拒绝 / 已失效的报价仍然展示，但弱化，方便回看历史 */
+.bargain-done {
+  opacity: 0.62;
+}
+
 .bargain-main {
   display: flex;
   align-items: center;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 12px;
   font-size: 14px;
+}
+
+.bargain-meta {
+  font-size: 12px;
+  color: #909399;
 }
 
 .bargain-user {

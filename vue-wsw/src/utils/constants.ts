@@ -75,6 +75,7 @@ export const TRANS_TYPE_META: Record<TransType, { label: string; income: boolean
   [TransType.PENALTY]: { label: '违约扣罚', income: false },
   [TransType.GRANT]: { label: '发放', income: true },
   [TransType.REVERSAL]: { label: '冲正', income: true },
+  [TransType.REPAY]: { label: '偿还欠款', income: false },
 }
 
 /** 资金业务类型（钱是因为什么动的） */

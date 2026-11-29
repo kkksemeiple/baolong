@@ -35,7 +35,13 @@ public class ConfigService {
             "autoConfirmHours", "72",
             "claimTimeoutHours", "2",
             "penaltyCancel", "5",
-            "penaltyNoShow", "20");
+            "penaltyNoShow", "20",
+            // 放弃任务违约金 = 成交额 × 该百分比
+            "abandonPenaltyPercent", "10",
+            // 违约金平台分成比例（其余给发布人），违约人钱不够时由平台垫付
+            "platformPenaltySharePercent", "50",
+            // 违约金欠款补齐期限（天），逾期永久封禁
+            "debtRepayDays", "7");
 
     public String get(String key, String defaultValue) {
         SystemConfig config = configMapper.selectById(key);

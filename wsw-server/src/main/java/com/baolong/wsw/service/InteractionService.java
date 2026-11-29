@@ -7,6 +7,8 @@ import com.baolong.wsw.entity.Post;
 import com.baolong.wsw.entity.Report;
 import com.baolong.wsw.entity.Task;
 import com.baolong.wsw.entity.AuditItem;
+import com.baolong.wsw.entity.User;
+import com.baolong.wsw.entity.UserCredit;
 import com.baolong.wsw.enums.BargainStatus;
 import com.baolong.wsw.enums.BizType;
 import com.baolong.wsw.enums.ReportType;
@@ -48,6 +50,7 @@ public class InteractionService {
     private final ReportMapper reportMapper;
     private final AuditItemMapper auditItemMapper;
     private final UserMapper userMapper;
+    private final com.baolong.wsw.mapper.UserCreditMapper userCreditMapper;
     private final NotificationService notificationService;
     private final WalletService walletService;
 
@@ -71,7 +74,8 @@ public class InteractionService {
         }
 
         // 同一任务同一时刻至多一条 PENDING
-        bargainRecordMapper.invalidatePending(taskId);
+        // —— 只失效「同一个人」的上一条报价，其他接单人的报价要保留下来给发布人比价。
+        bargainRecordMapper.invalidatePendingByUser(taskId, fromUserId);
         BargainRecord record = new BargainRecord();
         record.setTaskId(taskId);
         record.setFromUserId(fromUserId);
@@ -152,35 +156,54 @@ public class InteractionService {
                 Wrappers.<BargainRecord>lambdaQuery()
                         .eq(BargainRecord::getTaskId, taskId)
                         .orderByDesc(BargainRecord::getId));
+        if (records.isEmpty()) {
+            return List.of();
+        }
+        // 一次把报价人的昵称、头像、信誉分、完成单数查出来：
+        // 发布人需要横向比较多个报价，逐条查用户会出现明显 N+1。
+        java.util.Set<Long> userIds = records.stream()
+                .map(BargainRecord::getFromUserId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Long, User> users = new java.util.HashMap<>();
+        java.util.Map<Long, UserCredit> credits = new java.util.HashMap<>();
+        if (!userIds.isEmpty()) {
+            for (User user : userMapper.selectBatchIds(userIds)) {
+                users.put(user.getId(), user);
+            }
+            for (UserCredit credit : userCreditMapper.selectBatchIds(userIds)) {
+                credits.put(credit.getUserId(), credit);
+            }
+        }
         List<InteractionDto.BargainVO> result = new ArrayList<>(records.size());
         for (BargainRecord record : records) {
-            String nickname = null;
-            if (record.getFromUserId() != null) {
-                try {
-                    var user = userMapper.selectById(record.getFromUserId());
-                    if (user != null) {
-                        nickname = user.getNickname() == null ? user.getUsername() : user.getNickname();
-                    }
-                } catch (Exception ignored) {
-                    // 用户被删也能看报价金额，不影响主流程
-                }
-            }
+            User from = record.getFromUserId() == null ? null : users.get(record.getFromUserId());
+            UserCredit credit = record.getFromUserId() == null ? null : credits.get(record.getFromUserId());
+            String nickname = from == null ? null
+                    : (from.getNickname() == null ? from.getUsername() : from.getNickname());
             BargainStatus status = null;
             try {
                 status = BargainStatus.valueOf(record.getStatus());
             } catch (Exception ignored) {
                 // 历史脏数据不认识的取值，原样返回
             }
+            int score = credit == null || credit.getCreditScore() == null
+                    ? 100 : (int) Math.round(credit.getCreditScore().doubleValue());
+            int finished = credit == null || credit.getFinishedClaims() == null
+                    ? 0 : credit.getFinishedClaims();
             result.add(new InteractionDto.BargainVO(
                     record.getId(),
                     record.getTaskId(),
                     record.getFromUserId(),
                     nickname,
+                    from == null ? null : from.getAvatar(),
                     record.getToUserId(),
                     record.getAmount() == null ? null : record.getAmount().intValue(),
                     record.getStatus(),
                     status == null ? record.getStatus() : status.label(),
-                    record.getCreatedAt()));
+                    record.getCreatedAt(),
+                    score,
+                    finished));
         }
         return result;
     }

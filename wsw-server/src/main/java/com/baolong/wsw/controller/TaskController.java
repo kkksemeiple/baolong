@@ -52,7 +52,7 @@ public class TaskController {
             /** 前端 types.ts 的 TaskQuery 用的是 sortBy（DEFAULT/REWARD/LATEST/DEADLINE），
              *  这里两个名字都收，谁传了用谁——否则排序参数会被 Spring 静默丢弃。 */
             @RequestParam(required = false) String sortBy,
-            @RequestParam(required = false) Long cursor,
+            @RequestParam(required = false) String cursor,
             @RequestParam(required = false, defaultValue = "12") Integer size) {
 
         TaskDto.TaskQuery query =
@@ -70,7 +70,7 @@ public class TaskController {
             @RequestParam(required = false) Long maxReward,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) String sortBy,
-            @RequestParam(required = false) Long cursor,
+            @RequestParam(required = false) String cursor,
             @RequestParam(required = false, defaultValue = "12") Integer size) {
 
         TaskDto.TaskQuery query =

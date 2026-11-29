@@ -63,8 +63,10 @@ public class DataSeeder implements ApplicationRunner {
                 UserRole.SADMIN, AuthStatus.APPROVED);
         User lin = createUser(encoder, "linxiaoman", "林小满", "13800000001",
                 UserRole.USER, AuthStatus.APPROVED);
+        // 迭代五起「接单必须实名认证」，演示账号若停在 NONE 就连抢单都会被拒，
+        // 所以四个演示账号统一播种为已认证（真实用户仍走提交-审核流程）。
         User zhao = createUser(encoder, "zhaolei", "赵磊", "13800000002",
-                UserRole.USER, AuthStatus.NONE);
+                UserRole.USER, AuthStatus.APPROVED);
         User chen = createUser(encoder, "chenyu", "陈宇", "13800000003",
                 UserRole.USER, AuthStatus.APPROVED);
 

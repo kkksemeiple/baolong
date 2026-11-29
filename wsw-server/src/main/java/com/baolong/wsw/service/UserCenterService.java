@@ -241,7 +241,9 @@ public class UserCenterService {
         long available = account.getAvailable() == null ? 0 : account.getAvailable();
         long frozen = account.getFrozen() == null ? 0 : account.getFrozen();
         long debt = account.getDebt() == null ? 0 : account.getDebt();
-        return new UserCenterDto.WalletVO(userId, available, frozen, debt, available + frozen - debt);
+        boolean restricted = debt > 0 && account.getDebtDueAt() != null;
+        return new UserCenterDto.WalletVO(userId, available, frozen, debt,
+                available + frozen - debt, account.getDebtDueAt(), restricted);
     }
 
     /** 冻结明细：我作为发布人、还在占用报酬的任务 */

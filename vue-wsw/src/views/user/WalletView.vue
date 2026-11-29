@@ -7,6 +7,7 @@
  * 注意：本页不提供充值、提现、转账入口——屋币只在平台内流转。
  */
 import { onMounted, ref, watch } from 'vue'
+import { ElMessage } from 'element-plus'
 
 import { userApi } from '@/api'
 import type { FrozenItem, TransType, WalletAccount, WalletTransaction } from '@/api/types'
@@ -19,6 +20,20 @@ const transactions = ref<WalletTransaction[]>([])
 const frozenItems = ref<FrozenItem[]>([])
 const loading = ref(false)
 const typeFilter = ref<TransType | ''>('')
+const repaying = ref(false)
+
+/** 用可用余额偿还欠款；还清后后端自动解除接单/发布限制 */
+async function repayDebt() {
+  if (!wallet.value || wallet.value.available <= 0) return
+  repaying.value = true
+  try {
+    const res = await userApi.repayDebt()
+    ElMessage.success(`已偿还 ${res.paid} 屋币欠款`)
+    await loadAll()
+  } finally {
+    repaying.value = false
+  }
+}
 
 const typeOptions = Object.entries(TRANS_TYPE_META).map(([value, meta]) => ({
   value,
@@ -85,6 +100,40 @@ onMounted(loadAll)
         </div>
       </div>
     </el-card>
+
+    <!-- 欠款 / 违约金限制 -->
+    <el-alert
+      v-if="wallet && wallet.debt > 0"
+      class="mt-16"
+      type="error"
+      :closable="false"
+      show-icon
+    >
+      <template #title>
+        欠款 {{ wallet.debt }} WB
+        <template v-if="wallet.debtRestricted">
+          · 补齐期限 {{ formatDateTime(wallet.debtDueAt) }}
+        </template>
+      </template>
+      <div class="debt-body">
+        <p v-if="wallet.debtRestricted">
+          违约金未补齐期间无法接单或发布任务；逾期未补齐将永久封禁账号，且该实名身份无法再次注册。
+        </p>
+        <p v-else>欠款还清前请留意账户状态。</p>
+        <p class="text-muted">
+          可用余额 {{ wallet.available }} WB 可直接用于偿还；可以多次偿还，也可等有收入后一次还清。
+        </p>
+        <el-button
+          type="danger"
+          size="small"
+          :loading="repaying"
+          :disabled="wallet.available <= 0"
+          @click="repayDebt"
+        >
+          立即偿还
+        </el-button>
+      </div>
+    </el-alert>
 
     <!-- 冻结明细 -->
     <el-card shadow="never" class="card mt-16">
@@ -319,6 +368,16 @@ onMounted(loadAll)
   margin-top: 2px;
   font-size: 12px;
   color: #c0c4cc;
+}
+
+.debt-body {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.debt-body p {
+  margin: 0 0 6px;
 }
 
 .mt-16 {

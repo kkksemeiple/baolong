@@ -107,6 +107,17 @@ export function fetchFrozenItems() {
   return get<FrozenItem[]>('/me/wallet/frozen')
 }
 
+/**
+ * 偿还违约金欠款（从可用余额扣）。
+ * 不传 amount 表示「能还多少还多少」，还清后自动解除接单/发布限制。
+ */
+export function repayDebt(amount?: number) {
+  return post<{ paid: number; wallet: WalletAccount }>(
+    '/me/wallet/debt/repay',
+    amount ? { amount } : {},
+  )
+}
+
 /* ---------------- 通用：心跳与心跳外的杂项 ---------------- */
 
 /**

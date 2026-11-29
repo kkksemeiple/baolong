@@ -1,6 +1,7 @@
 {
   "AdminOverview": {
     "fields": [
+      "balanced",
       "coinCirculating",
       "coinDebt",
       "coinFrozen",
@@ -18,6 +19,9 @@
     "fields": [
       "amount",
       "createdAt",
+      "fromAvatar",
+      "fromCreditScore",
+      "fromFinishedCount",
       "fromNickname",
       "fromUserId",
       "id",

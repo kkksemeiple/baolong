@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 /**
  * 注册页（UA-01）
  *
@@ -71,7 +71,7 @@ const rules: FormRules = {
     {
       validator: (_rule, value: string, callback) => {
         if (!value || value.length < 8 || value.length > 32) {
-          callback(new Error('密码长度为 8-32 位'))
+          callback(new Error('密码长度为 8-20 位'))
           return
         }
         if (!/[a-zA-Z]/.test(value) || !/\d/.test(value)) {
@@ -176,7 +176,7 @@ async function handleRegister() {
           </el-form-item>
 
           <el-form-item label="密码" prop="password">
-            <el-input v-model="form.password" type="password" placeholder="8-32 位，含字母和数字" show-password />
+            <el-input v-model="form.password" type="password" placeholder="8-20 位，含字母和数字" show-password />
             <div v-if="form.password" class="strength">
               <span
                 v-for="i in 4"
