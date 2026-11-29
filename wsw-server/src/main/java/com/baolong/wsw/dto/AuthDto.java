@@ -25,7 +25,8 @@ public final class AuthDto {
             @Size(min = 8, max = 32, message = "密码 8~32 位")
             String password,
 
-            @NotBlank(message = "请填写昵称")
+            // 昵称可选：不填时服务层用登录名兜底（与注册页「不填则默认使用账号」一致），
+            // 所以这里只限制长度，不加 @NotBlank。
             @Size(max = 20, message = "昵称最多 20 字")
             String nickname,
 

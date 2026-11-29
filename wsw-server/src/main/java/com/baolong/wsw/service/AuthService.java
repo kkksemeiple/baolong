@@ -90,7 +90,10 @@ public class AuthService {
         User user = new User();
         user.setUsername(username);
         user.setPasswordHash(ENCODER.encode(req.password()));
-        user.setNickname(req.nickname().trim());
+        // 昵称是可选项（注册页面就写着「不填则默认使用账号」）：
+        // 不填或全是空格时用登录名兜底，避免往 nickname（NOT NULL）里塞空值。
+        String nickname = req.nickname() == null ? "" : req.nickname().trim();
+        user.setNickname(nickname.isEmpty() ? username : nickname);
         user.setPhone(req.phone());
         user.setStudentNo(req.studentNo());
         user.setRole(UserRole.USER.name());
