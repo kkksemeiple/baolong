@@ -116,6 +116,7 @@ export const TransType = {
   PENALTY: 'PENALTY', // 违约扣罚
   GRANT: 'GRANT', // 管理员发放
   REVERSAL: 'REVERSAL', // 冲正
+  REPAY: 'REPAY', // 偿还欠款
 } as const
 export type TransType = (typeof TransType)[keyof typeof TransType]
 
@@ -346,11 +347,16 @@ export interface BargainRecordItem {
   taskId: number
   fromUserId: number
   fromNickname: string | null
+  fromAvatar: string | null
   toUserId: number
   amount: number
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'INVALID'
   statusLabel: string
   createdAt: string
+  /** 报价人信誉分，发布人比价用 */
+  fromCreditScore: number
+  /** 报价人历史完成单数，发布人比价用 */
+  fromFinishedCount: number
 }
 
 /** 任务分类 */
@@ -373,6 +379,10 @@ export interface WalletAccount {
   debt: number
   /** 总资产 = 可用 + 冻结 - 欠款 */
   total: number
+  /** 违约金欠款的补齐截止时间（为空表示没有带期限的欠款） */
+  debtDueAt: string | null
+  /** 是否处于「欠款未补齐，不能接单/发布」的限制期 */
+  debtRestricted: boolean
 }
 
 /** 资金流水（只增不改） */

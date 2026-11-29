@@ -29,11 +29,16 @@ public final class InteractionDto {
             Long taskId,
             Long fromUserId,
             String fromNickname,
+            String fromAvatar,
             Long toUserId,
             Integer amount,
             String status,
             String statusLabel,
-            LocalDateTime createdAt
+            LocalDateTime createdAt,
+            /** 报价人信誉分，发布人比价时参考 */
+            Integer fromCreditScore,
+            /** 报价人历史完成单数（90 天窗口），发布人比价时参考 */
+            Integer fromFinishedCount
     ) {
     }
 

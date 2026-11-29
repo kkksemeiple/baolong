@@ -22,10 +22,14 @@ public final class AuthDto {
             String username,
 
             @NotBlank(message = "请填写密码")
-            @Size(min = 8, max = 32, message = "密码 8~32 位")
+            @Size(min = 8, max = 20, message = "密码 8~20 位")
             String password,
 
-            @NotBlank(message = "请填写昵称")
+            /**
+             * 昵称选填：不填时后端统一落库为「小暴龙」。
+             * <p>以前这里标了 @NotBlank，但前端把昵称标成可选，
+             * 用户不填就会在提交后才收到「昵称不能为空」。
+             */
             @Size(max = 20, message = "昵称最多 20 字")
             String nickname,
 
@@ -70,7 +74,7 @@ public final class AuthDto {
     /** 修改密码 */
     public record ChangePasswordReq(
             @NotBlank(message = "请填写原密码") String oldPassword,
-            @NotBlank @Size(min = 8, max = 32, message = "新密码 8~32 位") String newPassword
+            @NotBlank @Size(min = 8, max = 20, message = "新密码 8~20 位") String newPassword
     ) {
     }
 
@@ -85,7 +89,8 @@ public final class AuthDto {
     public record ResetReq(
             @NotBlank(message = "请填写登录名") String username,
             @NotBlank(message = "请填写手机号") String phone,
-            @NotBlank @Size(min = 8, max = 32, message = "新密码 8~32 位") String newPassword
+            /** 与登录页保持一致：8~20 位，否则重置后登录页连提交都发不出去 */
+            @NotBlank @Size(min = 8, max = 20, message = "新密码 8~20 位") String newPassword
     ) {
     }
 

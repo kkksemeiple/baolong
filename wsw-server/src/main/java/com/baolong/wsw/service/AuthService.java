@@ -68,6 +68,7 @@ public class AuthService {
     private final ConfigService configService;
     private final JwtUtil jwtUtil;
     private final WswProperties properties;
+    private final IdentityService identityService;
 
     // ------------------------------------------------------------------ 注册登录
 
@@ -90,9 +91,16 @@ public class AuthService {
         User user = new User();
         user.setUsername(username);
         user.setPasswordHash(ENCODER.encode(req.password()));
-        user.setNickname(req.nickname().trim());
+        // 昵称是选填项：不填就统一用小暴龙，不能拿空字符串去撞 @NotBlank/非空列
+        String nickname = req.nickname() == null || req.nickname().isBlank()
+                ? "小暴龙" : req.nickname().trim();
+        user.setNickname(nickname);
         user.setPhone(req.phone());
         user.setStudentNo(req.studentNo());
+        // 被永久封禁的实名身份不允许重新注册
+        if (identityService.isBlacklisted(req.studentNo())) {
+            throw BizException.conflict("该实名身份已被永久封禁，无法重新注册");
+        }
         user.setRole(UserRole.USER.name());
         user.setStatus(UserStatus.NORMAL.name());
         user.setAuthStatus(AuthStatus.NONE.name());
@@ -269,6 +277,10 @@ public class AuthService {
         }
         String studentNo = req.studentNo().trim();
         String realName = req.realName().trim();
+        // 实名身份被永久封禁（违约金逾期）后，不能再拿同一学号认证任何账号
+        if (identityService.isBlacklisted(studentNo)) {
+            throw BizException.conflict("该实名身份已被永久封禁，无法在本平台再次认证");
+        }
 
         // 学号唯一：同一个学号不允许同时挂在两个账号上。
         // 这是「A 账号改成 B 的实名」最直接的防线——否则一个学号能认证无数个号。

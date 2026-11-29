@@ -165,10 +165,16 @@ async function confirmSubmit() {
 }
 
 async function abandonTask(task: Task) {
+  // 违约金 = 成交额 10%，平台与发布人各一半；余额不足记欠款，7 天内补齐
+  const penalty = Math.max(1, Math.round(task.reward * 0.1))
   try {
-    await ElMessageBox.confirm('放弃后任务会回到大厅，多次无故放弃会影响信用分。', '放弃任务', {
-      type: 'warning',
-    })
+    await ElMessageBox.confirm(
+      `放弃后任务会回到大厅。违约金为成交额的 10%（约 ${penalty} 屋币），`
+        + '平台与发布人各一半；余额不足会记欠款，需在 7 天内补齐，'
+        + '期间无法接单或发布任务，逾期未补齐将永久封禁且实名身份无法再次注册。',
+      '放弃任务',
+      { type: 'warning' },
+    )
     await taskApi.abandonTask(task.id)
     ElMessage.success('已放弃任务')
     await load()

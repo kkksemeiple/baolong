@@ -170,10 +170,17 @@ async function handleClaim(task: Task) {
     router.push({ name: 'login', query: { redirect: route.fullPath } })
     return
   }
+  // 接单人必须完成实名认证，先在前端拦一道
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('接单前必须完成实名认证，先去「账号设置」提交认证')
+    router.push('/settings')
+    return
+  }
 
   try {
     await ElMessageBox.confirm(
-      `确认接取「${task.title}」吗？接单后请按时完成，无故放弃会影响信用分。`,
+      `确认接取「${task.title}」吗？接单后请按时完成，无故放弃会扣成交额 10% 的违约金，`
+        + '余额不足会记欠款，7 天内不补齐将被永久封禁。',
       '接取任务',
       { type: 'warning', confirmButtonText: '确认接单' },
     )

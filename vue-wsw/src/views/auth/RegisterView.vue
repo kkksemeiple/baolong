@@ -151,7 +151,7 @@ async function handleRegister() {
           </el-form-item>
 
           <el-form-item label="昵称（可选）" prop="nickname">
-            <el-input v-model="form.nickname" placeholder="不填则默认使用账号" clearable />
+            <el-input v-model="form.nickname" placeholder="不填则默认：小暴龙" clearable />
           </el-form-item>
 
           <el-form-item label="手机号" prop="phone">

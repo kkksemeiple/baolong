@@ -66,6 +66,7 @@ public class AdminService {
     private final TaskMapper taskMapper;
     private final TaskClaimMapper taskClaimMapper;
     private final PostMapper postMapper;
+    private final com.baolong.wsw.mapper.PostReplyMapper postReplyMapper;
     private final ReportMapper reportMapper;
     private final DisputeMapper disputeMapper;
     private final AuditItemMapper auditItemMapper;
@@ -329,7 +330,13 @@ public class AdminService {
         LambdaQueryWrapper<Report> wrapper = Wrappers.<Report>lambdaQuery()
                 .orderByDesc(Report::getId);
         if (status != null && !status.isBlank()) {
-            wrapper.eq(Report::getStatus, status.toUpperCase());
+            // 前端用 RESOLVED 表示「已处理」，库里存的是 HANDLED；
+            // 不做映射的话，按「已处理」筛选永远查不到任何记录。
+            String normalized = status.trim().toUpperCase();
+            if ("RESOLVED".equals(normalized)) {
+                normalized = "HANDLED";
+            }
+            wrapper.eq(Report::getStatus, normalized);
         }
         Page<Report> p = reportMapper.selectPage(new Page<>(page, size), wrapper);
         List<AdminDto.ReportVO> list = new ArrayList<>(p.getRecords().size());
@@ -366,7 +373,14 @@ public class AdminService {
 
         if (pass) {
             if (report.getTaskId() != null) {
-                offlineTaskInternal(adminId, report.getTaskId(), "举报成立：" + detail);
+                Task target = taskMapper.selectById(report.getTaskId());
+                // 任务已经结算/取消/过期时不能再下架，否则这里会抛异常把整笔处理回滚，
+                // 举报永远停在 PENDING、管理员永远结不了案。这类举报只需要记录处理结果。
+                if (target != null && isFinal(target.getStatus())) {
+                    detail = detail + "（任务已结束，未下架，仅记录处理结果）";
+                } else {
+                    offlineTaskInternal(adminId, report.getTaskId(), "举报成立：" + detail);
+                }
             } else if (report.getPostId() != null) {
                 takeDown("POST", report.getPostId(), "举报成立：" + detail);
             }
@@ -485,7 +499,13 @@ public class AdminService {
         if (task == null) {
             throw BizException.notFound("任务不存在");
         }
-        String verdict = result == null ? "INSUFFICIENT" : result.toUpperCase();
+        // 裁决结果必须是明确枚举：以前直接 toUpperCase 后 switch，
+        // 传 " taker"（带空格）或拼错会落到 default，把钱退给发布人。
+        String verdict = result == null ? "" : result.trim().toUpperCase();
+        if (!java.util.Set.of("PUBLISHER", "TAKER", "PARTIAL", "INSUFFICIENT").contains(verdict)) {
+            throw BizException.badRequest(
+                    "裁决结果不合法，只能是 PUBLISHER / TAKER / PARTIAL / INSUFFICIENT");
+        }
         long frozen = dispute.getFrozenAmount() == null ? task.getReward() : dispute.getFrozenAmount();
         Long publisherId = dispute.getPublisherId();
         Long takerId = dispute.getTakerId();
@@ -953,7 +973,8 @@ public class AdminService {
     /** 允许管理员在后台改的配置项白名单（防止前端乱传把库写脏） */
     private static final java.util.Set<String> EDITABLE_CONFIG = java.util.Set.of(
             "initGrant", "maxHolding", "grantLimit",
-            "autoConfirmHours", "claimTimeoutHours", "penaltyCancel", "penaltyNoShow");
+            "autoConfirmHours", "claimTimeoutHours", "penaltyCancel", "penaltyNoShow",
+            "abandonPenaltyPercent", "platformPenaltySharePercent", "debtRepayDays");
 
     /**
      * 批量保存配置。
@@ -1011,6 +1032,18 @@ public class AdminService {
                                 "内容下架退回：" + task.getTitle(), "TAKEDOWN", task.getId());
                     }
                     taskMapper.adminTakeDown(task.getId(), reason == null ? "内容下架" : reason);
+                }
+            }
+            case "REPLY" -> {
+                // 回帖命中敏感词被驳回时必须真的下架，否则作者收到「内容已下架」通知，
+                // 回帖却还挂在帖子里继续展示。
+                com.baolong.wsw.entity.PostReply reply = postReplyMapper.selectById(targetId);
+                if (reply != null && "NORMAL".equals(reply.getStatus())) {
+                    reply.setStatus("OFFLINE");
+                    postReplyMapper.updateById(reply);
+                    if (reply.getPostId() != null) {
+                        postMapper.incrReply(reply.getPostId(), -1);
+                    }
                 }
             }
             default -> log.debug("暂不支持下架类型: {}", targetType);

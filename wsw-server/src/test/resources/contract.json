@@ -18,6 +18,9 @@
     "fields": [
       "amount",
       "createdAt",
+      "fromAvatar",
+      "fromCreditScore",
+      "fromFinishedCount",
       "fromNickname",
       "fromUserId",
       "id",

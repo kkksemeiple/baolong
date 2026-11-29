@@ -81,6 +81,7 @@ CREATE TABLE `wallet_account`
     `available`  BIGINT          NOT NULL DEFAULT 0 COMMENT '可用余额',
     `frozen`     BIGINT          NOT NULL DEFAULT 0 COMMENT '冻结余额',
     `debt`       BIGINT          NOT NULL DEFAULT 0 COMMENT '欠款',
+    `debt_due_at` DATETIME       DEFAULT NULL COMMENT '违约金欠款补齐截止时间',
     `version`    INT             NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
     `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `updated_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -98,7 +99,7 @@ CREATE TABLE `wallet_transaction`
     `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `account_id`    BIGINT UNSIGNED NOT NULL COMMENT '钱包账户ID',
     `user_id`       BIGINT UNSIGNED NOT NULL COMMENT '冗余用户ID，便于按人查询',
-    `trans_type`    VARCHAR(16)     NOT NULL COMMENT 'FREEZE/UNFREEZE/INCOME/PAY/PENALTY/GRANT/REVERSAL',
+    `trans_type`    VARCHAR(16)     NOT NULL COMMENT 'FREEZE/UNFREEZE/INCOME/PAY/PENALTY/GRANT/REVERSAL/REPAY',
     `biz_type`      VARCHAR(16)     NOT NULL COMMENT 'TASK/DISPUTE/ADMIN/REGISTER',
     `biz_id`        BIGINT UNSIGNED          DEFAULT NULL COMMENT '关联业务ID',
     `biz_title`     VARCHAR(128)             DEFAULT NULL COMMENT '关联业务标题，便于展示',
@@ -482,6 +483,24 @@ CREATE TABLE `idem_record`
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='幂等记录';
 
+-- ---------------------------------------------------------------------
+-- 22. 实名身份黑名单（违约金逾期永久封禁后，该实名不能再注册）
+-- ---------------------------------------------------------------------
+DROP TABLE IF EXISTS `identity_blacklist`;
+CREATE TABLE `identity_blacklist`
+(
+    `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `student_no` VARCHAR(32)              DEFAULT NULL COMMENT '学号',
+    `real_name`  VARCHAR(32)              DEFAULT NULL COMMENT '真实姓名',
+    `user_id`    BIGINT UNSIGNED NOT NULL COMMENT '原账号 id',
+    `reason`     VARCHAR(255)             DEFAULT NULL,
+    `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    KEY `idx_student` (`student_no`),
+    KEY `idx_user` (`user_id`)
+) ENGINE = InnoDB
+  DEFAULT CHARSET = utf8mb4 COMMENT ='实名身份黑名单';
+
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =====================================================================
@@ -494,7 +513,10 @@ VALUES ('initGrant', '100', '新用户注册赠送屋币'),
        ('autoConfirmHours', '72', '待确认自动确认时长（小时）'),
        ('claimTimeoutHours', '2', '接单后超截止时间多久仍无提交则自动关闭（小时）'),
        ('penaltyCancel', '5', '违约金-无责取消额度外'),
-       ('penaltyNoShow', '20', '违约金-爽约')
+       ('penaltyNoShow', '20', '违约金-爽约'),
+       ('abandonPenaltyPercent', '10', '放弃任务违约金比例（成交额百分比）'),
+       ('platformPenaltySharePercent', '50', '违约金平台分成比例（其余给发布人）'),
+       ('debtRepayDays', '7', '违约金欠款补齐期限（天），逾期永久封禁')
 ON DUPLICATE KEY UPDATE `value` = VALUES(`value`);
 
 -- =====================================================================

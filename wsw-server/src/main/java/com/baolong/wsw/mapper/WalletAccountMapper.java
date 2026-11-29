@@ -102,11 +102,68 @@ public interface WalletAccountMapper extends BaseMapper<WalletAccount> {
      */
     @Update("""
             UPDATE wallet_account
-               SET available = available - LEAST(available, #{amt}),
-                   debt      = debt + (#{amt} - LEAST(available, #{amt})),
+               SET debt      = debt + (#{amt} - LEAST(available, #{amt})),
+                   available = available - LEAST(available, #{amt}),
                    version   = version + 1,
                    updated_at = NOW()
              WHERE user_id = #{userId}
             """)
     int chargeOff(@Param("userId") Long userId, @Param("amt") long amt);
+
+    /**
+     * 偿还欠款：可用余额与欠款同额减少。
+     * <p>条件同时卡住 available 与 debt，避免并发下只扣余额没减欠款。
+     * 调用方用影响行数 0 判断「余额不足」或「欠款已还完」。
+     */
+    @Update("""
+            UPDATE wallet_account
+               SET available = available - #{amt},
+                   debt      = debt - #{amt},
+                   version   = version + 1,
+                   updated_at = NOW()
+             WHERE user_id = #{userId}
+               AND available >= #{amt}
+               AND debt >= #{amt}
+            """)
+    int repayDebt(@Param("userId") Long userId, @Param("amt") long amt);
+
+    /**
+     * 给违约金欠款登记补齐期限。
+     * <p>已经有更早期限时不覆盖：一次违约还没处理完又违约，按最早的那次算，
+     * 不能让新的违约把旧期限往后推。
+     */
+    @Update("""
+            UPDATE wallet_account
+               SET debt_due_at = DATE_ADD(NOW(), INTERVAL #{days} DAY),
+                   version     = version + 1,
+                   updated_at  = NOW()
+             WHERE user_id = #{userId}
+               AND debt > 0
+               AND debt_due_at IS NULL
+            """)
+    int markDebtDue(@Param("userId") Long userId, @Param("days") int days);
+
+    /** 欠款还清后清掉期限，解除接单/发布限制 */
+    @Update("""
+            UPDATE wallet_account
+               SET debt_due_at = NULL,
+                   version     = version + 1,
+                   updated_at  = NOW()
+             WHERE user_id = #{userId}
+               AND debt <= 0
+            """)
+    int clearDebtDue(@Param("userId") Long userId);
+
+    /**
+     * 逾期封禁后清掉期限标记（欠款保留），防止定时任务每分钟重复处理同一个账号。
+     */
+    @Update("""
+            UPDATE wallet_account
+               SET debt_due_at = NULL,
+                   version     = version + 1,
+                   updated_at  = NOW()
+             WHERE user_id = #{userId}
+               AND debt > 0
+            """)
+    int clearDebtDueAfterBan(@Param("userId") Long userId);
 }

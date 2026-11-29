@@ -31,6 +31,13 @@ public class WalletAccount {
     /** 欠款 */
     private Long debt;
 
+    /**
+     * 违约金欠款的补齐截止时间。
+     * <p>只有「主动放弃任务」产生的欠款才会写这个字段；到期仍未补齐时，
+     * 账号会被永久封禁并把实名身份写入黑名单。举报罚款等其它欠款不受此期限约束。
+     */
+    private LocalDateTime debtDueAt;
+
     @Version
     private Integer version;
 

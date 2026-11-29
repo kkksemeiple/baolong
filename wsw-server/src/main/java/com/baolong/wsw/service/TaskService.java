@@ -96,6 +96,8 @@ public class TaskService {
         if (!creditService.canAccept(userId)) {
             throw BizException.of(ResultCode.CREDIT_LIMIT);
         }
+        // 违约金未补齐的账户在限制期内不能发布任务
+        walletService.requireNoDebtRestriction(userId);
 
         LocalDateTime start = req.startTime() != null ? req.startTime() : req.deadline().minusHours(2);
         int duration = req.durationMinutes() != null && req.durationMinutes() > 0
@@ -232,6 +234,14 @@ public class TaskService {
         if (!creditService.canAccept(userId)) {
             throw BizException.of(ResultCode.CREDIT_LIMIT);
         }
+        // 接单人必须已通过实名认证
+        User claimant = userMapper.selectById(userId);
+        if (claimant == null
+                || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(claimant.getAuthStatus())) {
+            throw BizException.badRequest("接单前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
+        }
+        // 违约金未补齐的账户在限制期内不能接单
+        walletService.requireNoDebtRestriction(userId);
 
         ConflictChecker.Result conflict = checkConflict(userId, task);
         if (conflict.blocked()) {
@@ -322,7 +332,11 @@ public class TaskService {
         if (rows == 0) {
             throw BizException.of(ResultCode.TASK_STATUS_INVALID);
         }
-        claimMapper.submit(taskId, req.content(), writeJson(req.images()));
+        // 接单记录必须同步变成 SUBMITTED：打回重做后如果这里仍停在 SUBMITTED，
+        // 更新会命中 0 行而被忽略，发布人看到的就是上一轮的旧凭证。
+        if (claimMapper.submit(taskId, req.content(), writeJson(req.images())) == 0) {
+            throw BizException.conflict("接单记录状态异常，请刷新后重试");
+        }
         notificationService.pushTask(task.getPublisherId(), "任务已提交，待你确认",
                 "「" + task.getTitle() + "」接单方已提交完成，请在 7 天内确认", taskId);
         return toVO(require(taskId), userId);
@@ -378,6 +392,9 @@ public class TaskService {
         if (rows == 0) {
             throw BizException.of(ResultCode.TASK_STATUS_INVALID);
         }
+        // 接单记录同步回退到 IN_PROGRESS：否则再次提交时凭证写不进去，
+        // 且 submitted_at 停留在第一次提交时间，超时自动确认会提前结算。
+        claimMapper.reopenForRework(taskId);
         Long claimant = task.getClaimantId();
         if (claimant != null) {
             notificationService.pushTask(claimant, "任务被驳回，请返工",
@@ -435,16 +452,36 @@ public class TaskService {
         // 否则发布人可能把钱花掉，等下一个接单方完成时没钱可付。
         // 只有发布人主动取消 / 任务过期 / 争议裁决，才真正解冻。
 
-        long penalty = configService.getLong("penaltyNoShow", 20);
-        if (penalty > 0) {
-            walletService.penalty(userId, penalty, BizType.TASK, taskId,
-                    "放弃任务违约金", "ABANDON", originId);
-            walletService.income(task.getPublisherId(), penalty, BizType.TASK, taskId,
-                    "放弃任务违约金补偿", "ABANDON", originId);
+        // 违约金 = 成交额 × 10%（后台可配）。平台与发布人各分一半；
+        // 违约人余额不足时，发布人的那一半由平台垫付，差额记违约人欠款，
+        // 必须在 debtRepayDays 天内补齐，期间不能接单/发布，逾期永久封禁。
+        long reward = task.getReward() == null ? 0L : task.getReward();
+        int penaltyPercent = Math.max(1, Math.min(100,
+                configService.getInt("abandonPenaltyPercent", 10)));
+        long penalty = Math.max(1L, Math.round(reward * penaltyPercent / 100.0));
+        int platformPercent = Math.max(0, Math.min(100,
+                configService.getInt("platformPenaltySharePercent", 50)));
+        long platformShare = penalty * platformPercent / 100;
+        long publisherShare = penalty - platformShare;
+
+        walletService.penalty(userId, penalty, BizType.TASK, taskId,
+                "放弃任务违约金", "ABANDON", originId);
+        int repayDays = Math.max(1, configService.getInt("debtRepayDays", 7));
+        walletService.markDebtDue(userId, repayDays);
+        // 先扣违约人，再把发布人的份额打过去：钱不够时由平台垫付，
+        // 平台那一半不单独建钱包账户，直接体现在看板的「回收」里。
+        if (publisherShare > 0) {
+            walletService.income(task.getPublisherId(), publisherShare, BizType.TASK, taskId,
+                    "放弃任务违约金补偿（平台垫付）", "ABANDON", originId);
         }
         creditService.refresh(userId);
+        notificationService.pushTask(userId, "已放弃任务，违约金已记账",
+                "「" + task.getTitle() + "」违约金 " + penalty + " 屋币（成交额 "
+                        + penaltyPercent + "%），请在 " + repayDays
+                        + " 天内补齐；期间无法接单或发布任务，逾期将永久封禁。", taskId);
         notificationService.pushTask(task.getPublisherId(), "接单方放弃了任务",
-                "「" + task.getTitle() + "」已重新回到任务大厅，报酬 " + task.getReward() + " 屋币仍在冻结中",
+                "「" + task.getTitle() + "」已重新回到任务大厅，你获得违约金补偿 "
+                        + publisherShare + " 屋币；报酬 " + task.getReward() + " 屋币仍在冻结中",
                 taskId);
         return toVO(require(taskId), userId);
     }
@@ -554,17 +591,71 @@ public class TaskService {
             case "deadline" -> wrapper.orderByAsc(Task::getDeadline).orderByDesc(Task::getId);
             default -> wrapper.orderByDesc(Task::getId);
         }
-        if (query.cursor() != null && "latest".equals(sort)) {
-            wrapper.lt(Task::getId, query.cursor());
-        }
+        applyCursor(wrapper, sort, query.cursor());
 
         List<Task> rows = taskMapper.selectList(wrapper.last("LIMIT " + (size + 1)));
         boolean hasMore = rows.size() > size;
         if (hasMore) {
             rows = rows.subList(0, size);
         }
-        String next = hasMore ? String.valueOf(rows.get(rows.size() - 1).getId()) : null;
+        String next = hasMore ? cursorOf(sort, rows.get(rows.size() - 1)) : null;
         return CursorPage.of(toVOs(rows, currentUserId), next);
+    }
+
+    /**
+     * 把游标翻译成 WHERE 条件。
+     * <p>只有「按 id 倒序」时 cursor 是一个纯 id；按报酬 / 截止时间排序时
+     * 必须带上排序键做复合游标，否则开着排序点「加载更多」会重复返回第一页。
+     */
+    private void applyCursor(LambdaQueryWrapper<Task> wrapper, String sort, String cursor) {
+        if (cursor == null || cursor.isBlank()) {
+            return;
+        }
+        try {
+            if ("reward".equals(sort)) {
+                String[] parts = splitCursor(cursor);
+                long reward = Long.parseLong(parts[0]);
+                long id = Long.parseLong(parts[1]);
+                wrapper.and(w -> w.lt(Task::getReward, reward)
+                        .or(x -> x.eq(Task::getReward, reward).lt(Task::getId, id)));
+            } else if ("deadline".equals(sort)) {
+                String[] parts = splitCursor(cursor);
+                java.time.LocalDateTime deadline = java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochSecond(Long.parseLong(parts[0])),
+                        java.time.ZoneId.systemDefault());
+                long id = Long.parseLong(parts[1]);
+                wrapper.and(w -> w.lt(Task::getDeadline, deadline)
+                        .or(x -> x.eq(Task::getDeadline, deadline).lt(Task::getId, id)));
+            } else {
+                wrapper.lt(Task::getId, Long.parseLong(cursor.trim()));
+            }
+        } catch (RuntimeException e) {
+            throw BizException.badRequest("分页游标无效，请刷新后重试");
+        }
+    }
+
+    private static String[] splitCursor(String cursor) {
+        String[] parts = cursor.split("_", 2);
+        if (parts.length != 2) {
+            throw new IllegalArgumentException("cursor format");
+        }
+        return parts;
+    }
+
+    /** 根据当前排序生成下一页游标 */
+    private static String cursorOf(String sort, Task last) {
+        if ("reward".equals(sort)) {
+            return last.getReward() + "_" + last.getId();
+        }
+        if ("deadline".equals(sort)) {
+            if (last.getDeadline() == null) {
+                return String.valueOf(last.getId());
+            }
+            long epochSecond = last.getDeadline()
+                    .atZone(java.time.ZoneId.systemDefault()).toEpochSecond();
+            return epochSecond + "_" + last.getId();
+        }
+        return String.valueOf(last.getId());
     }
 
     /** 我的任务：我发布的 / 我接取的 */

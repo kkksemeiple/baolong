@@ -43,8 +43,8 @@ const resetRules: FormRules = {
     { required: true, message: '请设置新密码', trigger: 'blur' },
     {
       validator: (_r, value: string, cb) => {
-        if (!value || value.length < 8 || value.length > 32) {
-          cb(new Error('密码长度为 8-32 位'))
+        if (!value || value.length < 8 || value.length > 20) {
+          cb(new Error('密码长度为 8-20 位'))
           return
         }
         if (!/[a-zA-Z]/.test(value) || !/\d/.test(value)) {
@@ -165,7 +165,7 @@ async function handleReset() {
             <el-input
               v-model="resetForm.newPassword"
               type="password"
-              placeholder="8-32 位，含字母和数字"
+              placeholder="8-20 位，含字母和数字"
               show-password
             />
           </el-form-item>
