@@ -624,7 +624,9 @@ public class TaskService {
                         java.time.Instant.ofEpochSecond(Long.parseLong(parts[0])),
                         java.time.ZoneId.systemDefault());
                 long id = Long.parseLong(parts[1]);
-                wrapper.and(w -> w.lt(Task::getDeadline, deadline)
+                // 截止时间是升序（越早越靠前），下一页必须取「更晚」的：deadline > 游标；
+                // 同一截止时间再按 id 倒序，所以相等时继续取更小的 id。
+                wrapper.and(w -> w.gt(Task::getDeadline, deadline)
                         .or(x -> x.eq(Task::getDeadline, deadline).lt(Task::getId, id)));
             } else {
                 wrapper.lt(Task::getId, Long.parseLong(cursor.trim()));
