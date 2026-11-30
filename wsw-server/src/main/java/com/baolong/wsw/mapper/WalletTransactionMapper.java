@@ -13,7 +13,9 @@ public interface WalletTransactionMapper extends BaseMapper<WalletTransaction> {
 
     /**
      * 对账用：某账户全部流水之和。
-     * 恒等式 available + frozen - debt 必须等于这个值。
+     * <p>恒等式 {@code available - debt} 必须等于这个值。
+     * 注意不要把 frozen 加进来：冻结只是把 available 搬到 frozen，FREEZE 流水已经记了
+     * {@code -amount}，再补一个 frozen 就是重复计算，任何有冻结的账户都会对不平。
      */
     @Select("SELECT COALESCE(SUM(amount), 0) FROM wallet_transaction WHERE account_id = #{accountId}")
     long sumAmount(@Param("accountId") Long accountId);
