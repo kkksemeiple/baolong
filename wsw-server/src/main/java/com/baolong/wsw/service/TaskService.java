@@ -240,6 +240,8 @@ public class TaskService {
                 || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(claimant.getAuthStatus())) {
             throw BizException.badRequest("接单前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
         }
+        // 欠款超过 7 天未补齐时，任务/帖子只能查看，不能接单
+        walletService.requireNotDebtOverdue(userId);
         ConflictChecker.Result conflict = checkConflict(userId, task);
         if (conflict.blocked()) {
             throw BizException.of(ResultCode.CONFLICT_SCHEDULE);
@@ -688,6 +690,8 @@ public class TaskService {
 
     @Transactional(rollbackFor = Exception.class)
     public void favorite(Long userId, Long taskId) {
+        // 欠款超过 7 天未补齐时不能收藏任务
+        walletService.requireNotDebtOverdue(userId);
         require(taskId);
         Favorite exist = favoriteMapper.selectOne(Wrappers.<Favorite>lambdaQuery()
                 .eq(Favorite::getUserId, userId)

@@ -208,6 +208,8 @@ public class ForumService {
 
     @Transactional(rollbackFor = Exception.class)
     public ForumDto.ReplyVO reply(Long userId, Long postId, ForumDto.CreateReplyReq req) {
+        // 欠款超过 7 天未补齐时不能回帖（帖子只能查看）
+        walletService.requireNotDebtOverdue(userId);
         Post post = requirePost(postId);
 
         // 回复可以接在任何一条回复下面（楼中楼），但父回复必须存在、
@@ -276,6 +278,8 @@ public class ForumService {
 
     @Transactional(rollbackFor = Exception.class)
     public void like(Long userId, Long postId) {
+        // 欠款超过 7 天未补齐时不能点赞
+        walletService.requireNotDebtOverdue(userId);
         Post post = requirePost(postId);
         PostLike like = new PostLike();
         like.setPostId(postId);
@@ -303,6 +307,8 @@ public class ForumService {
 
     @Transactional(rollbackFor = Exception.class)
     public void favorite(Long userId, Long postId) {
+        // 欠款超过 7 天未补齐时不能收藏帖子
+        walletService.requireNotDebtOverdue(userId);
         requirePost(postId);
         Favorite favorite = new Favorite();
         favorite.setUserId(userId);

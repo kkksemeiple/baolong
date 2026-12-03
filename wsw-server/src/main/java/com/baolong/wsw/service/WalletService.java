@@ -151,7 +151,7 @@ public class WalletService {
         if (!isDebtOverdue(userId)) {
             return;
         }
-        throw BizException.badRequest("您的欠款已超过 7 天未补齐，暂时不能发布任务和帖子，请先补齐欠款后再试");
+        throw BizException.badRequest("您的欠款已超过 7 天未补齐，暂时只能浏览任务和帖子，请先补齐欠款后再试");
     }
 
     /** 管理员发币 / 注册赠送 */

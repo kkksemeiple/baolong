@@ -58,6 +58,8 @@ public class InteractionService {
 
     @Transactional(rollbackFor = Exception.class)
     public BargainRecord offer(Long taskId, Long fromUserId, long amount, String message) {
+        // 欠款超过 7 天未补齐时，任务只能查看，不能议价
+        walletService.requireNotDebtOverdue(fromUserId);
         Task task = requireTask(taskId);
         if (task.getPublisherId().equals(fromUserId)) {
             throw BizException.badRequest("不能给自己发布的任任务报价");
@@ -94,6 +96,8 @@ public class InteractionService {
     /** 发布人回应报价：同意则把任务报酬改成成交价 */
     @Transactional(rollbackFor = Exception.class)
     public void respond(Long taskId, Long publisherId, Long bargainId, boolean accept, String remark) {
+        // 欠款超过 7 天未补齐时，任务只能查看，不能处理议价
+        walletService.requireNotDebtOverdue(publisherId);
         Task task = requireTask(taskId);
         if (!task.getPublisherId().equals(publisherId)) {
             throw BizException.forbidden("只有发布人能处理报价");
@@ -212,6 +216,8 @@ public class InteractionService {
 
     @Transactional(rollbackFor = Exception.class)
     public void reportTask(Long taskId, Long reporterId, String type, String reason, String evidence) {
+        // 欠款超过 7 天未补齐时，任务只能查看，不能举报
+        walletService.requireNotDebtOverdue(reporterId);
         Task task = requireTask(taskId);
         if (task.getPublisherId().equals(reporterId)) {
             throw BizException.badRequest("不能举报自己的任务");
@@ -222,6 +228,8 @@ public class InteractionService {
 
     @Transactional(rollbackFor = Exception.class)
     public void reportPost(Long postId, Long reporterId, String type, String reason, String evidence) {
+        // 欠款超过 7 天未补齐时，帖子只能查看，不能举报
+        walletService.requireNotDebtOverdue(reporterId);
         Post post = postMapper.selectById(postId);
         if (post == null) {
             throw BizException.notFound("帖子不存在");
