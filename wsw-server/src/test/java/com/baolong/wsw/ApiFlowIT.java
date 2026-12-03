@@ -1,5 +1,6 @@
 package com.baolong.wsw;
 
+import com.baolong.wsw.service.ConfigService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -50,13 +51,16 @@ class ApiFlowIT {
     @Autowired
     private ObjectMapper om;
 
+    @Autowired
+    private ConfigService configService;
+
     private static String publisherToken;
     private static String takerToken;
     private static long taskId;
 
     @Test
     @Order(1)
-    @DisplayName("BT-01 注册成功并赠送 100 屋币")
+    @DisplayName("BT-01 注册成功并发放注册赠送屋币")
     void registerGrantsCoins() throws Exception {
         String username = "it_pub_" + System.currentTimeMillis() % 100000 + SEQ.incrementAndGet();
         JsonNode data = postJson("/auth/register", null, Map.of(
@@ -69,10 +73,11 @@ class ApiFlowIT {
         publisherToken = data.get("data").get("token").asText();
         assertNotNull(publisherToken);
 
-        // 钱包初始 100（initGrant）
+        // 钱包初始可用 = 配置 initGrant（默认 100，演示库为 120）
         JsonNode wallet = getJson("/me/wallet", publisherToken);
         assertEquals(0, wallet.get("code").asInt());
-        assertEquals(100, wallet.get("data").get("available").asInt());
+        long expectedGrant = configService.getLong("initGrant", 100);
+        assertEquals((int) expectedGrant, wallet.get("data").get("available").asInt());
     }
 
     @Test
