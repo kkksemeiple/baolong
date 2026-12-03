@@ -230,9 +230,7 @@ public class AdminService {
     @Transactional(rollbackFor = Exception.class)
     public void ban(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
-        if (isSuperAdmin(user)) {
-            throw BizException.forbidden("不能封禁超级管理员");
-        }
+        assertCanManageUser(adminId, user, "封禁");
         user.setStatus(UserStatus.BANNED.name());
         userMapper.updateById(user);
         opLog(adminId, "BAN_USER", "user:" + userId,
@@ -252,9 +250,7 @@ public class AdminService {
     @Transactional(rollbackFor = Exception.class)
     public void deleteUser(Long adminId, Long userId) {
         User user = requireUser(userId);
-        if (isSuperAdmin(user)) {
-            throw BizException.forbidden("不能删除超级管理员");
-        }
+        assertCanManageUser(adminId, user, "删除");
         // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用
         user.setStatus(UserStatus.BANNED.name());
         user.setNickname("已注销用户");
@@ -324,8 +320,9 @@ public class AdminService {
         item.setHandledAt(LocalDateTime.now());
         auditItemMapper.updateById(item);
         if (!approve && item.getTargetId() != null) {
-            takeDown(item.getTargetType(), item.getTargetId(), reason);
-            if (item.getAuthorId() != null) {
+            // 对已结束的任务等无可下架对象，takeDown 返回 false，不能发「内容已被下架」的假通知
+            boolean takenDown = takeDown(item.getTargetType(), item.getTargetId(), reason);
+            if (takenDown && item.getAuthorId() != null) {
                 notificationService.pushSystem(item.getAuthorId(), "内容已被下架",
                         reason == null ? "内容不符合社区规范" : reason);
             }
@@ -355,7 +352,7 @@ public class AdminService {
         List<AdminDto.ReportVO> list = new ArrayList<>(p.getRecords().size());
         for (Report report : p.getRecords()) {
             list.add(new AdminDto.ReportVO(report.getId(), report.getType(), report.getTaskId(),
-                    report.getPostId(), report.getTargetTitle(), brief(report.getReporterId()),
+                    report.getPostId(), report.getTargetRole(), report.getTargetTitle(), brief(report.getReporterId()),
                     report.getReason(), splitEvidence(report.getEvidence()),
                     // 前端枚举是 PENDING/RESOLVED/REJECTED，库里存的是 HANDLED
                     "HANDLED".equals(report.getStatus()) ? "RESOLVED" : report.getStatus(),
@@ -383,11 +380,11 @@ public class AdminService {
         Long authorId = resolveAuthor(report);
         String detail = (result == null || result.isBlank())
                 ? (pass ? "举报成立" : "举报不成立") : result;
+        // 举报对象是接单人时，问题出在执行方而非任务本身，不能把发布者的任务下架
+        boolean reportAgainstClaimant = report.getTaskId() != null
+                && "CLAIMANT".equals(report.getTargetRole());
 
         if (pass) {
-            // 举报对象是接单人时，问题出在执行方而非任务本身，不能把发布者的任务下架
-            boolean reportAgainstClaimant = report.getTaskId() != null
-                    && "CLAIMANT".equals(report.getTargetRole());
             if (report.getTaskId() != null && !reportAgainstClaimant) {
                 Task target = taskMapper.selectById(report.getTaskId());
                 // 任务已经结算/取消/过期时不能再下架，否则这里会抛异常把整笔处理回滚，
@@ -405,7 +402,8 @@ public class AdminService {
                         report.getId(), "举报处罚", "REPORT", report.getId());
             }
             if (authorId != null) {
-                notificationService.pushSystem(authorId, "你发布的内容被举报成立",
+                notificationService.pushSystem(authorId,
+                        reportAgainstClaimant ? "你的接单行为被举报成立" : "你发布的内容被举报成立",
                         detail + (penalty != null && penalty > 0 ? "，扣罚 " + penalty + " 屋币" : ""));
             }
             report.setStatus("HANDLED");
@@ -998,6 +996,19 @@ public class AdminService {
             "autoConfirmHours", "claimTimeoutHours", "penaltyCancel", "penaltyNoShow",
             "abandonPenaltyPercent", "platformPenaltySharePercent", "debtRepayDays");
 
+    /** 每项配置的合法区间 [min, max]：后台表单能提交，但值必须在这个范围内 */
+    private static final Map<String, long[]> CONFIG_RANGES = Map.ofEntries(
+            Map.entry("initGrant", new long[]{0, 100_000}),
+            Map.entry("maxHolding", new long[]{0, 1_000_000}),
+            Map.entry("grantLimit", new long[]{0, 100_000}),
+            Map.entry("autoConfirmHours", new long[]{1, 720}),
+            Map.entry("claimTimeoutHours", new long[]{1, 720}),
+            Map.entry("penaltyCancel", new long[]{0, 10_000}),
+            Map.entry("penaltyNoShow", new long[]{0, 10_000}),
+            Map.entry("abandonPenaltyPercent", new long[]{0, 100}),
+            Map.entry("platformPenaltySharePercent", new long[]{0, 100}),
+            Map.entry("debtRepayDays", new long[]{1, 365}));
+
     /**
      * 批量保存配置。
      *
@@ -1013,10 +1024,26 @@ public class AdminService {
             if (!EDITABLE_CONFIG.contains(key)) {
                 return;
             }
-            String value = raw == null ? "" : String.valueOf(raw);
+            String value = raw == null ? "" : String.valueOf(raw).trim();
+            validateConfigValue(key, value);
             configService.update(key, value);
             opLog(adminId, "UPDATE_CONFIG", "config:" + key, value);
         });
+    }
+
+    /** 配置值必须是整数且落在白名单区间内，否则直接 400 */
+    private static void validateConfigValue(String key, String value) {
+        long[] range = CONFIG_RANGES.get(key);
+        long number;
+        try {
+            number = Long.parseLong(value);
+        } catch (NumberFormatException e) {
+            throw BizException.badRequest("配置项 " + key + " 必须是整数");
+        }
+        if (number < range[0] || number > range[1]) {
+            throw BizException.badRequest(
+                    "配置项 " + key + " 必须在 " + range[0] + "~" + range[1] + " 之间");
+        }
     }
 
     public PageResult<AdminDto.OpLogVO> logs(int page, int size) {
@@ -1032,18 +1059,25 @@ public class AdminService {
 
     // ------------------------------------------------------------------ 内部
 
-    private void takeDown(String targetType, Long targetId, String reason) {
+    /**
+     * 下架内容。
+     *
+     * @return true=确实发生了下架（可以据此发通知）；false=对象不存在/已是终态/本就下架
+     */
+    private boolean takeDown(String targetType, Long targetId, String reason) {
         if (targetType == null || targetId == null) {
-            return;
+            return false;
         }
         switch (targetType.toUpperCase()) {
             case "POST" -> {
                 Post post = postMapper.selectById(targetId);
-                if (post != null) {
+                if (post != null && !"OFFLINE".equals(post.getStatus())) {
                     post.setStatus("OFFLINE");
                     post.setUpdatedAt(LocalDateTime.now());
                     postMapper.updateById(post);
+                    return true;
                 }
+                return false;
             }
             case "TASK" -> {
                 Task task = taskMapper.selectById(targetId);
@@ -1054,7 +1088,9 @@ public class AdminService {
                                 "内容下架退回：" + task.getTitle(), "TAKEDOWN", task.getId());
                     }
                     taskMapper.adminTakeDown(task.getId(), reason == null ? "内容下架" : reason);
+                    return true;
                 }
+                return false;
             }
             case "REPLY" -> {
                 // 回帖命中敏感词被驳回时必须真的下架，否则作者收到「内容已下架」通知，
@@ -1066,9 +1102,14 @@ public class AdminService {
                     if (reply.getPostId() != null) {
                         postMapper.incrReply(reply.getPostId(), -1);
                     }
+                    return true;
                 }
+                return false;
             }
-            default -> log.debug("暂不支持下架类型: {}", targetType);
+            default -> {
+                log.debug("暂不支持下架类型: {}", targetType);
+                return false;
+            }
         }
     }
 
@@ -1116,6 +1157,23 @@ public class AdminService {
 
     private static boolean isSuperAdmin(User user) {
         return user != null && "SADMIN".equals(user.getRole());
+    }
+
+    /**
+     * 后台账号操作的安全边界：不能动超级管理员、不能动自己、普通管理员不能动同级管理员。
+     * <p>超级管理员（SADMIN）可以管理 ADMIN，但任何账号都不能操作 SADMIN。
+     */
+    private void assertCanManageUser(Long adminId, User target, String action) {
+        if (isSuperAdmin(target)) {
+            throw BizException.forbidden("不能" + action + "超级管理员");
+        }
+        if (target.getId() != null && target.getId().equals(adminId)) {
+            throw BizException.forbidden("不能" + action + "自己的账号");
+        }
+        User admin = requireUser(adminId);
+        if (!isSuperAdmin(admin) && "ADMIN".equals(target.getRole())) {
+            throw BizException.forbidden("管理员不能" + action + "同级管理员");
+        }
     }
 
     private static void accumulate(Map<LocalDate, long[]> buckets, LocalDateTime time, int index) {

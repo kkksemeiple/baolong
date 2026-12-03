@@ -68,7 +68,7 @@ public interface RecommendMapper {
             """)
     int historyCount(@Param("userId") Long userId);
 
-    /** 发布人已结算的任务数，作为 done 因子的分子 */
+    /** 发布人已结算的任务数，作为 done 因子的分子（单用户版本，保留给测试/管理端用） */
     @Select("SELECT COUNT(*) FROM task WHERE publisher_id = #{userId} AND status = 'SETTLED'")
     int publisherDone(@Param("userId") Long userId);
 
@@ -76,4 +76,21 @@ public interface RecommendMapper {
     @Select("SELECT COUNT(*) FROM task WHERE publisher_id = #{userId} "
             + "AND status IN ('SETTLED','CANCELLED','EXPIRED')")
     int publisherFinished(@Param("userId") Long userId);
+
+    /**
+     * 批量统计一批发布人的完成度，替代推荐循环里「每个发布人查两次」的 N+1。
+     * <p>返回行：publisherId / done / finished。
+     */
+    @Select("""
+            <script>
+            SELECT publisher_id AS publisherId,
+                   SUM(CASE WHEN status = 'SETTLED' THEN 1 ELSE 0 END) AS done,
+                   SUM(CASE WHEN status IN ('SETTLED','CANCELLED','EXPIRED') THEN 1 ELSE 0 END) AS finished
+              FROM task
+             WHERE publisher_id IN
+             <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+             GROUP BY publisher_id
+            </script>
+            """)
+    List<Map<String, Object>> publisherStats(@Param("ids") java.util.Collection<Long> ids);
 }

@@ -42,7 +42,8 @@ public final class AuthDto {
 
     /** 登录 */
     public record LoginReq(
-            @NotBlank(message = "请填写登录名") String username,
+            @NotBlank(message = "请填写登录名")
+            @Size(max = 50, message = "登录名最多 50 个字符") String username,
             @NotBlank(message = "请填写密码") String password
     ) {
     }
@@ -80,7 +81,8 @@ public final class AuthDto {
 
     /** 忘记密码：先核对手机号，前端第二步再提交新密码 */
     public record ForgotReq(
-            @NotBlank(message = "请填写登录名") String username,
+            @NotBlank(message = "请填写登录名")
+            @Size(max = 50, message = "登录名最多 50 个字符") String username,
             @NotBlank(message = "请填写手机号")
             @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone
     ) {
@@ -88,7 +90,8 @@ public final class AuthDto {
 
     /** 重置密码 */
     public record ResetReq(
-            @NotBlank(message = "请填写登录名") String username,
+            @NotBlank(message = "请填写登录名")
+            @Size(max = 50, message = "登录名最多 50 个字符") String username,
             @NotBlank(message = "请填写手机号")
             @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确") String phone,
             /** 与登录页保持一致：8~20 位，否则重置后登录页连提交都发不出去 */

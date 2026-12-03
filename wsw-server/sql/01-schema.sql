@@ -441,7 +441,7 @@ DROP TABLE IF EXISTS `login_log`;
 CREATE TABLE `login_log`
 (
     `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `user_id`    BIGINT UNSIGNED NOT NULL,
+    `user_id`    BIGINT UNSIGNED NULL COMMENT '未知账号的失败尝试为 NULL',
     `ip`         VARCHAR(64)     NOT NULL DEFAULT '',
     `device`     VARCHAR(128)    NOT NULL DEFAULT '',
     `success`    TINYINT         NOT NULL DEFAULT 1,

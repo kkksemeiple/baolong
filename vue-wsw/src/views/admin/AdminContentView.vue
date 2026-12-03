@@ -219,6 +219,9 @@ onMounted(loadAll)
               <span class="item-title link" @click="openReportTarget(item)">
                 {{ item.targetTitle }}
               </span>
+              <el-tag v-if="item.targetRole" size="small" type="info">
+                {{ item.targetRole === 'CLAIMANT' ? '举报接单人' : '举报发布者' }}
+              </el-tag>
               <span class="item-time">{{ formatDateTime(item.createdAt) }}</span>
             </div>
             <p class="item-content">{{ item.reason }}</p>

@@ -33,6 +33,7 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -57,12 +58,15 @@ public class AuthService {
      */
     private static final int MAX_FAILS = 5;
     private static final long FAIL_WINDOW_MS = 10 * 60 * 1000L;
+    /** 最多跟踪多少个账号，超过就清理过期桶，防止海量随机用户名把内存打爆 */
+    private static final int MAX_TRACKED_ACCOUNTS = 5000;
     /** 静态：非静态 final 字段会被 Lombok 的 @RequiredArgsConstructor 当成依赖注入 */
     private static final Map<String, Deque<Long>> FAILURES = new ConcurrentHashMap<>();
 
     private final UserMapper userMapper;
     private final UserCreditMapper userCreditMapper;
     private final LoginLogMapper loginLogMapper;
+    private final LoginLogWriter loginLogWriter;
     private final WalletService walletService;
     private final CreditService creditService;
     private final NotificationService notificationService;
@@ -159,11 +163,13 @@ public class AuthService {
     @Transactional(rollbackFor = Exception.class)
     public AuthDto.LoginVO login(AuthDto.LoginReq req, String ip, String userAgent) {
         String account = req.username() == null ? "" : req.username().trim();
-        ensureNotThrottled(account);
+        // 限速桶必须大小写归一：MySQL 的 username 查询不区分大小写，
+        // 若按原始串分桶，admin/Admin/ADMIN 会各自命中同一账号却各开一个桶，限速形同虚设。
+        String throttleKey = throttleKey(account);
+        beginAttempt(throttleKey);
         User user = userMapper.selectOne(
                 Wrappers.<User>lambdaQuery().eq(User::getUsername, account));
         if (user == null || !ENCODER.matches(req.password(), user.getPasswordHash())) {
-            recordFailure(account);
             writeLoginLog(user == null ? null : user.getId(), false, ip, userAgent, "账号或密码不正确");
             throw BizException.of(ResultCode.UNAUTHORIZED, "账号或密码不正确");
         }
@@ -171,7 +177,7 @@ public class AuthService {
             writeLoginLog(user.getId(), false, ip, userAgent, "账号已被封禁");
             throw BizException.forbidden("您的账号已被封禁，不能登录，请等待管理员解封");
         }
-        clearFailures(account);
+        clearFailures(throttleKey);
 
         user.setLastActiveAt(LocalDateTime.now());
         userMapper.updateById(user);
@@ -210,44 +216,31 @@ public class AuthService {
      */
     public String forgotPassword(AuthDto.ForgotReq req) {
         String account = req.username() == null ? "" : req.username().trim();
-        ensureNotThrottled(account);
+        String throttleKey = throttleKey(account);
+        beginAttempt(throttleKey);
         User user = userMapper.selectOne(
                 Wrappers.<User>lambdaQuery().eq(User::getUsername, account));
-        if (user == null) {
-            recordFailure(account);
-            throw BizException.notFound("账号不存在");
+        // 三种失败统一成一句话，避免被用来枚举「账号是否存在 / 是否绑了手机号」。
+        if (user == null || user.getPhone() == null || user.getPhone().isBlank()
+                || !user.getPhone().equals(req.phone())) {
+            throw BizException.badRequest("账号或手机号不正确");
         }
-        if (user.getPhone() == null || user.getPhone().isBlank()) {
-            recordFailure(account);
-            throw BizException.badRequest("该账号未绑定手机号，无法自助找回密码，请联系管理员");
-        }
-        if (!user.getPhone().equals(req.phone())) {
-            recordFailure(account);
-            throw BizException.badRequest("手机号与账号不匹配");
-        }
-        clearFailures(account);
+        clearFailures(throttleKey);
         return maskPhone(user.getPhone());
     }
 
     @Transactional(rollbackFor = Exception.class)
     public void resetPassword(AuthDto.ResetReq req) {
         String account = req.username() == null ? "" : req.username().trim();
-        ensureNotThrottled(account);
+        String throttleKey = throttleKey(account);
+        beginAttempt(throttleKey);
         User user = userMapper.selectOne(
                 Wrappers.<User>lambdaQuery().eq(User::getUsername, account));
-        if (user == null) {
-            recordFailure(account);
-            throw BizException.notFound("账号不存在");
+        if (user == null || user.getPhone() == null || user.getPhone().isBlank()
+                || !user.getPhone().equals(req.phone())) {
+            throw BizException.badRequest("账号或手机号不正确");
         }
-        if (user.getPhone() == null || user.getPhone().isBlank()) {
-            recordFailure(account);
-            throw BizException.badRequest("该账号未绑定手机号，无法自助找回密码，请联系管理员");
-        }
-        if (!user.getPhone().equals(req.phone())) {
-            recordFailure(account);
-            throw BizException.badRequest("手机号与账号不匹配");
-        }
-        clearFailures(account);
+        clearFailures(throttleKey);
         user.setPasswordHash(ENCODER.encode(req.newPassword()));
         user.setUpdatedAt(LocalDateTime.now());
         userMapper.updateById(user);
@@ -255,12 +248,17 @@ public class AuthService {
 
     // ------------------------------------------------------------------ 限速
 
-    private void ensureNotThrottled(String account) {
-        Deque<Long> records = FAILURES.get(account);
-        if (records == null) {
-            return;
+    /**
+     * 一次尝试：在同一个锁内完成「清理过期记录 → 判断是否超限 → 记一次」。
+     * <p>原实现 check 与 record 是两次独立加锁，并发下多个请求可以同时看到 4 次而全部放行。
+     */
+    private void beginAttempt(String account) {
+        if (FAILURES.size() > MAX_TRACKED_ACCOUNTS) {
+            purgeExpiredFailures();
         }
-        long since = System.currentTimeMillis() - FAIL_WINDOW_MS;
+        Deque<Long> records = FAILURES.computeIfAbsent(account, k -> new ArrayDeque<>());
+        long now = System.currentTimeMillis();
+        long since = now - FAIL_WINDOW_MS;
         synchronized (records) {
             while (!records.isEmpty() && records.peekFirst() < since) {
                 records.pollFirst();
@@ -268,18 +266,31 @@ public class AuthService {
             if (records.size() >= MAX_FAILS) {
                 throw BizException.badRequest("尝试次数过多，请 10 分钟后再试");
             }
+            records.addLast(now);
         }
     }
 
-    private void recordFailure(String account) {
-        Deque<Long> records = FAILURES.computeIfAbsent(account, k -> new ArrayDeque<>());
-        synchronized (records) {
-            records.addLast(System.currentTimeMillis());
-        }
+    /** 桶数量上限保护：随机用户名爆破时避免 Map 无限增长。 */
+    private void purgeExpiredFailures() {
+        long since = System.currentTimeMillis() - FAIL_WINDOW_MS;
+        FAILURES.entrySet().removeIf(entry -> {
+            Deque<Long> records = entry.getValue();
+            synchronized (records) {
+                while (!records.isEmpty() && records.peekFirst() < since) {
+                    records.pollFirst();
+                }
+                return records.isEmpty();
+            }
+        });
     }
 
     private void clearFailures(String account) {
-        FAILURES.remove(account);
+        Deque<Long> records = FAILURES.get(account);
+        if (records != null) {
+            synchronized (records) {
+                FAILURES.remove(account, records);
+            }
+        }
     }
 
     // ------------------------------------------------------------------ 实名认证
@@ -453,17 +464,17 @@ public class AuthService {
 
     private void writeLoginLog(Long userId, boolean success, String ip, String userAgent, String msg) {
         try {
-            LoginLog log = new LoginLog();
-            log.setUserId(userId);
-            log.setIp(ip);
-            log.setDevice(truncate(userAgent, 200));
-            log.setSuccess(success);
-            log.setMsg(truncate(msg, 200));
-            log.setCreatedAt(LocalDateTime.now());
-            loginLogMapper.insert(log);
+            // 独立事务写入：login() 失败会整体回滚，日志必须提交在外层事务之外才看得到。
+            // device/msg 列是 VARCHAR(128)，先按列宽截断，避免 Data too long 被吞。
+            loginLogWriter.write(userId, success, ip,
+                    truncate(userAgent, 128), truncate(msg, 128));
         } catch (Exception e) {
             log.warn("登录记录写入失败", e);
         }
+    }
+
+    private static String throttleKey(String account) {
+        return account == null ? "" : account.trim().toLowerCase(Locale.ROOT);
     }
 
     private static String truncate(String value, int max) {

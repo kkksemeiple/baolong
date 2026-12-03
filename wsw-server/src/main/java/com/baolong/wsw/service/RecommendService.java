@@ -58,15 +58,15 @@ public class RecommendService {
         boolean personalize = true;
         if (userId != null) {
             User self = userMapper.selectById(userId);
-            personalize = self == null || Boolean.TRUE.equals(self.getRecommendEnabled());
+            // 配置缺省（null）视为开启；只有明确关掉才退化冷启动
+            personalize = self == null || self.getRecommendEnabled() == null
+                    || Boolean.TRUE.equals(self.getRecommendEnabled());
         }
         TaskScorer.BehaviorProfile profile = personalize ? profileOf(userId) : null;
         LocalDateTime now = LocalDateTime.now();
 
         Map<Long, Double> creditCache = new HashMap<>();
-        Map<Long, Double> doneRateCache = new HashMap<>();
-        List<Scored> scored = new ArrayList<>(pool.size());
-
+        List<Task> filtered = new ArrayList<>(pool.size());
         for (Task task : pool) {
             if (typeFilter != null && !typeFilter.isBlank()
                     && !typeFilter.equalsIgnoreCase(task.getType())) {
@@ -76,13 +76,18 @@ public class RecommendService {
             if (userId != null && userId.equals(task.getPublisherId())) {
                 continue;
             }
+            filtered.add(task);
+        }
+        // 发布人完成度一次性批量查，避免每个任务两次 SQL（最坏 400 次）
+        Map<Long, double[]> doneStats = loadPublisherStats(filtered);
+        List<Scored> scored = new ArrayList<>(filtered.size());
+
+        for (Task task : filtered) {
             Long publisherId = task.getPublisherId();
             double credit = creditCache.computeIfAbsent(publisherId, creditService::scoreOf);
-            double doneRate = doneRateCache.computeIfAbsent(publisherId, pid -> {
-                int doneCount = recommendMapper.publisherDone(pid);
-                int finished = recommendMapper.publisherFinished(pid);
-                return finished > 0 ? Math.min(1.0, doneCount / (double) finished) : 0.0;
-            });
+            double[] stat = doneStats.get(publisherId);
+            double doneRate = stat != null && stat[1] > 0
+                    ? Math.min(1.0, stat[0] / stat[1]) : 0.0;
             TaskScorer.Features features = new TaskScorer.Features(
                     task.getType(),
                     task.getReward() == null ? 0L : task.getReward(),
@@ -106,6 +111,26 @@ public class RecommendService {
         }
         log.debug("推荐完成: user={}, 候选={}, 命中={}", userId, pool.size(), diverse.size());
         return taskService.toVOs(diverse, userId);
+    }
+
+    /** 批量取发布人完成度：publisherId -> [done, finished] */
+    private Map<Long, double[]> loadPublisherStats(List<Task> tasks) {
+        java.util.Set<Long> ids = tasks.stream()
+                .map(Task::getPublisherId)
+                .filter(java.util.Objects::nonNull)
+                .collect(java.util.stream.Collectors.toSet());
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, double[]> stats = new HashMap<>();
+        for (Map<String, Object> row : recommendMapper.publisherStats(ids)) {
+            Object pid = row.get("publisherId");
+            if (pid instanceof Number number) {
+                stats.put(number.longValue(),
+                        new double[]{toLong(row.get("done")), toLong(row.get("finished"))});
+            }
+        }
+        return stats;
     }
 
     /**

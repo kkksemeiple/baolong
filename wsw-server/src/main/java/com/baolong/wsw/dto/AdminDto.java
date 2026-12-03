@@ -100,6 +100,8 @@ public final class AdminDto {
             String type,
             Long taskId,
             Long postId,
+            /** 仅任务举报：PUBLISHER=举报发布者 / CLAIMANT=举报接单人 */
+            String targetRole,
             String targetTitle,
             TaskDto.UserBrief reporter,
             String reason,

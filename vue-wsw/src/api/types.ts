@@ -571,6 +571,8 @@ export interface Report {
   type: ReportType
   taskId: number | null
   postId: number | null
+  /** 仅任务举报：PUBLISHER=举报发布者 / CLAIMANT=举报接单人 */
+  targetRole?: 'PUBLISHER' | 'CLAIMANT' | null
   /** 举报对象摘要 */
   targetTitle: string
   reporter: UserBrief

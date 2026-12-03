@@ -47,6 +47,11 @@ public class SchemaMigrator implements ApplicationRunner {
                         """);
                 log.info("迁移：report 增加 target_role");
             }
+            // 用户名不存在时也要能记一条失败日志（风控审计），所以 user_id 必须可空
+            if (tableExists("login_log") && !columnNullable("login_log", "user_id")) {
+                jdbcTemplate.execute("ALTER TABLE login_log MODIFY COLUMN user_id BIGINT UNSIGNED NULL");
+                log.info("迁移：login_log.user_id 允许 NULL");
+            }
             for (String[] row : new String[][]{
                     {"abandonPenaltyPercent", "10", "放弃任务违约金比例（成交额百分比）"},
                     {"platformPenaltySharePercent", "50", "违约金平台分成比例（其余给发布人）"},
@@ -70,6 +75,16 @@ public class SchemaMigrator implements ApplicationRunner {
                    AND COLUMN_NAME = ?
                 """, Integer.class, table, column);
         return count != null && count > 0;
+    }
+
+    private boolean columnNullable(String table, String column) {
+        String nullable = jdbcTemplate.queryForObject("""
+                SELECT IS_NULLABLE FROM information_schema.COLUMNS
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = ?
+                   AND COLUMN_NAME = ?
+                """, String.class, table, column);
+        return "YES".equalsIgnoreCase(nullable);
     }
 
     private boolean tableExists(String table) {

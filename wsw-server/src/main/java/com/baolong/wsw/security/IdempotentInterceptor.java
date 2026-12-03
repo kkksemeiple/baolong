@@ -26,6 +26,10 @@ public class IdempotentInterceptor implements HandlerInterceptor {
 
     private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
+    /** 供响应体切面在业务失败时删除本次幂等记录 */
+    public static final String IDEM_KEY_ATTR = "WSW_IDEM_KEY";
+    public static final String IDEM_USER_ATTR = "WSW_IDEM_USER";
+
     private final JdbcTemplate jdbcTemplate;
 
     @Override
@@ -40,9 +44,13 @@ public class IdempotentInterceptor implements HandlerInterceptor {
             return true;
         }
         try {
+            String idemKey = key.trim();
             jdbcTemplate.update(
                     "INSERT INTO idem_record(idem_key, user_id, api) VALUES (?, ?, ?)",
-                    key.trim(), user.getId(), request.getRequestURI());
+                    idemKey, user.getId(), request.getRequestURI());
+            // 记到 request 上：如果业务返回失败，响应切面会把这条记录删掉，允许用户重试
+            request.setAttribute(IDEM_KEY_ATTR, idemKey);
+            request.setAttribute(IDEM_USER_ATTR, user.getId());
             return true;
         } catch (DuplicateKeyException e) {
             log.warn("重复提交被拦截: user={}, key={}, api={}", user.getId(), key, request.getRequestURI());
