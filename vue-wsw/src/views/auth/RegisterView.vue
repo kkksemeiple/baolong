@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 /**
  * 注册页（UA-01）
  *
@@ -8,11 +8,16 @@
  * - 账号已存在时提示重复（由后端返回）
  * - 注册成功后自动登录，并跳转到任务大厅
  * - 后端会在同一事务内创建屋币账户并赠送 100 WB
+ *
+ * 视觉：与登录页一致的墨绿色品牌区 + Q 版恐龙探头插画。
  */
 import { reactive, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
+import DinoLogo from '@/components/brand/DinoLogo.vue'
+import DinoPeek from '@/components/brand/DinoPeek.vue'
+import titleLogo from '@/assets/brand/title-logo.webp'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
 
@@ -133,18 +138,31 @@ async function handleRegister() {
 <template>
   <div class="auth-page">
     <aside class="brand-panel">
-      <div class="brand-mark">暴</div>
-      <h1 class="brand-title">加入暴龙万事屋</h1>
-      <p class="brand-desc">注册即送屋币，够接十几单快递</p>
-      <ul class="brand-points">
-        <li>用学号认证后即可发布与接取任务</li>
-        <li>信用分从 100 起，完成得好会越来越高</li>
-        <li>屋币只在平台内流通，安全可控</li>
-      </ul>
+      <div class="brand-top">
+        <img :src="titleLogo" alt="暴龙万事屋" class="brand-title-img" />
+        <p class="brand-sub">校园委托互助平台</p>
+      </div>
+
+      <div class="brand-bottom">
+        <div class="dino-stage">
+          <DinoPeek />
+        </div>
+
+        <ul class="brand-points">
+          <li>发一条委托，找同校的人帮忙</li>
+          <li>全流程留痕，纠纷可仲裁</li>
+          <li>学号实名认证，交易更放心</li>
+        </ul>
+      </div>
     </aside>
 
     <main class="form-panel">
       <div class="form-box">
+        <div class="compact-brand">
+          <DinoLogo :size="56" />
+          <img :src="titleLogo" alt="暴龙万事屋" class="compact-title-img" />
+        </div>
+
         <h2 class="form-title">创建账号</h2>
         <p class="form-sub">已有账号？<router-link to="/login" class="link">直接登录</router-link></p>
 
@@ -222,56 +240,107 @@ async function handleRegister() {
 .auth-page {
   display: flex;
   min-height: 100vh;
+  background: #fff;
 }
 
 .brand-panel {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  width: 44%;
-  padding: 60px 8%;
+  width: 46%;
   color: #fff;
-  background: linear-gradient(135deg, #1f4fff 0%, #2f7ce0 45%, #1a3fa8 100%);
+  background: var(--wsw-deep);
+  overflow: hidden;
 }
 
-.brand-mark {
+.brand-top {
+  position: relative;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  margin-bottom: 24px;
-  font-size: 26px;
-  font-weight: 700;
-  background: rgba(255, 255, 255, 0.16);
-  border-radius: 14px;
+  flex: 0 0 43%;
+  flex-direction: column;
+  justify-content: flex-start;
+  padding: 120px 56px 20px 84px;
+  background:
+    radial-gradient(120% 90% at 15% 0%, rgba(255, 255, 255, 0.08), transparent 55%),
+    var(--wsw-deep);
 }
 
-.brand-title {
-  margin: 0 0 8px;
-  font-size: 30px;
+.brand-top::after {
+  content: '';
+  position: absolute;
+  right: 56px;
+  bottom: 0;
+  left: 56px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.28), transparent);
 }
 
-.brand-desc {
-  margin: 0 0 36px;
-  font-size: 16px;
-  opacity: 0.85;
+.brand-title-img {
+  display: block;
+  width: min(100%, 540px);
+  height: auto;
+  margin: 0;
+}
+
+.brand-sub {
+  margin: 14px 0 0;
+  font-size: 17px;
+  letter-spacing: 6px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.brand-bottom {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  gap: 4px;
+  padding: 18px 28px 0 0;
+  background:
+    radial-gradient(90% 80% at 100% 100%, rgba(255, 255, 255, 0.06), transparent 60%),
+    var(--wsw-deeper);
+}
+
+.dino-stage {
+  position: relative;
+  flex: 0 0 44%;
+  min-width: 0;
 }
 
 .brand-points {
-  padding: 0;
+  flex: 1;
+  align-self: center;
   margin: 0;
-  font-size: 14px;
-  line-height: 2.2;
+  padding: 0 20px 16px 8px;
   list-style: none;
-  opacity: 0.9;
+  font-size: 16px;
+  line-height: 1.7;
+  transform: translate(12px, 10px);
+}
+
+.brand-points li {
+  position: relative;
+  padding: 10px 0 10px 26px;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
+.brand-points li + li {
+  border-top: 1px dashed rgba(255, 255, 255, 0.12);
 }
 
 .brand-points li::before {
-  margin-right: 8px;
-  content: '·';
+  content: '';
+  position: absolute;
+  top: 18px;
+  left: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wsw-yellow);
+  box-shadow: 0 0 0 4px rgba(246, 196, 69, 0.16);
 }
 
+/* 右侧表单区 */
 .form-panel {
   display: flex;
   flex: 1;
@@ -286,20 +355,34 @@ async function handleRegister() {
   max-width: 380px;
 }
 
+.compact-brand {
+  display: none;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.compact-title-img {
+  display: block;
+  width: 180px;
+  height: auto;
+}
+
 .form-title {
   margin: 0 0 6px;
   font-size: 26px;
-  color: #303133;
+  color: var(--wsw-text);
 }
 
 .form-sub {
   margin: 0 0 24px;
   font-size: 13px;
-  color: #909399;
+  color: var(--wsw-muted);
 }
 
 .link {
-  color: #409eff;
+  color: var(--wsw-primary);
+  font-weight: 600;
 }
 
 .strength {
@@ -318,12 +401,12 @@ async function handleRegister() {
 }
 
 .bar.on {
-  background: #67c23a;
+  background: var(--wsw-primary);
 }
 
 .strength-text {
   font-size: 12px;
-  color: #909399;
+  color: var(--wsw-muted);
 }
 
 .agree {
@@ -335,11 +418,16 @@ async function handleRegister() {
   width: 100%;
   height: 44px;
   font-size: 15px;
+  letter-spacing: 4px;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 1120px) {
   .brand-panel {
     display: none;
+  }
+
+  .compact-brand {
+    display: flex;
   }
 }
 </style>

@@ -578,8 +578,8 @@ onMounted(() => {
 }
 
 .recent-tx-row.active {
-  border-color: #409eff;
-  background: #ecf5ff;
+  border-color: var(--wsw-primary);
+  background: var(--wsw-primary-100);
 }
 
 .recent-tx-row .tx-id {

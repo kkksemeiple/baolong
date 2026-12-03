@@ -208,7 +208,7 @@ onMounted(load)
   margin-top: 6px;
   font-size: 20px;
   font-weight: 600;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .legend {
@@ -232,7 +232,7 @@ onMounted(load)
 }
 
 .dot.published {
-  background: #409eff;
+  background: var(--wsw-primary);
 }
 
 .dot.claimed {
@@ -263,7 +263,7 @@ onMounted(load)
 }
 
 .bar.published {
-  background: #409eff;
+  background: var(--wsw-primary);
 }
 
 .bar.claimed {

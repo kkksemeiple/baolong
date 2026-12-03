@@ -396,7 +396,7 @@ onMounted(load)
 }
 
 .row:hover {
-  background: #fafcff;
+  background: #f8fcf9;
 }
 
 .row-main {
@@ -412,7 +412,7 @@ onMounted(load)
 }
 
 .type-icon {
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .title {
@@ -494,8 +494,8 @@ onMounted(load)
 }
 
 .proof-add:hover {
-  color: #409eff;
-  border-color: #409eff;
+  color: var(--wsw-primary);
+  border-color: var(--wsw-primary);
 }
 
 .proof-tip {

@@ -121,7 +121,7 @@ onMounted(load)
 }
 
 .row:hover {
-  background: #fafcff;
+  background: #f8fcf9;
 }
 
 .title {

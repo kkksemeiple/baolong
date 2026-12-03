@@ -342,15 +342,15 @@ watch(
 }
 
 .keyword {
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 /* 推荐区 */
 .recommend {
   padding: 16px;
   margin-bottom: 20px;
-  background: linear-gradient(135deg, #f0f7ff, #f7fbff);
-  border: 1px solid #d9ecff;
+  background: linear-gradient(135deg, #eff9f2, #f7fcf8);
+  border: 1px solid #cfe7d8;
   border-radius: 10px;
 }
 
@@ -367,7 +367,7 @@ watch(
   gap: 6px;
   font-size: 15px;
   font-weight: 600;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 /* 筛选栏 */

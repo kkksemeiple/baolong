@@ -672,7 +672,7 @@ onMounted(load)
 
 .type-icon {
   font-size: 20px;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .title {
@@ -909,8 +909,8 @@ onMounted(load)
 }
 
 .proof-add:hover {
-  color: #409eff;
-  border-color: #409eff;
+  color: var(--wsw-primary);
+  border-color: var(--wsw-primary);
 }
 
 .proof-add.uploading {

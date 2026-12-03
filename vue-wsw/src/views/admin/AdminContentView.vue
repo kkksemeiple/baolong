@@ -372,7 +372,7 @@ onMounted(loadAll)
 }
 
 .item-title.link:hover {
-  color: #409eff;
+  color: var(--wsw-primary);
   text-decoration: underline;
 }
 

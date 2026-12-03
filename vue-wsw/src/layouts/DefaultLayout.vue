@@ -9,6 +9,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
+import DinoLogo from '@/components/brand/DinoLogo.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -69,7 +70,7 @@ onMounted(async () => {
       <div class="header-inner">
         <!-- 品牌 -->
         <router-link to="/tasks" class="brand">
-          <span class="brand-mark">暴</span>
+          <DinoLogo :size="32" />
           <span class="brand-text">暴龙万事屋</span>
         </router-link>
 
@@ -182,8 +183,9 @@ onMounted(async () => {
   position: sticky;
   top: 0;
   z-index: 100;
-  background: #fff;
-  border-bottom: 1px solid #ebeef5;
+  background: var(--wsw-mint);
+  border-bottom: 1px solid #cfe3d7;
+  box-shadow: 0 2px 10px rgba(20, 61, 44, 0.04);
 }
 
 .header-inner {
@@ -203,23 +205,11 @@ onMounted(async () => {
   flex-shrink: 0;
 }
 
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, #409eff, #2f7ce0);
-  border-radius: 8px;
-}
-
 .brand-text {
   font-size: 16px;
-  font-weight: 600;
-  color: #303133;
+  font-weight: 700;
+  color: var(--wsw-deeper);
+  letter-spacing: 0.5px;
 }
 
 .nav {
@@ -234,20 +224,20 @@ onMounted(async () => {
   gap: 4px;
   padding: 8px 12px;
   font-size: 14px;
-  color: #606266;
+  color: #4d6557;
   border-radius: 6px;
   transition: all 0.2s;
 }
 
 .nav-item:hover {
-  color: #409eff;
-  background: #f2f7ff;
+  color: var(--wsw-deeper);
+  background: var(--wsw-primary-50);
 }
 
 .nav-item.active {
-  color: #409eff;
-  font-weight: 600;
-  background: #ecf5ff;
+  color: var(--wsw-deeper);
+  font-weight: 700;
+  background: #d9ecdf;
 }
 
 .search {
@@ -306,10 +296,10 @@ onMounted(async () => {
 .footer {
   padding: 20px 16px;
   font-size: 12px;
-  color: #909399;
+  color: var(--wsw-muted);
   text-align: center;
-  background: #fff;
-  border-top: 1px solid #ebeef5;
+  background: var(--wsw-mint-soft);
+  border-top: 1px solid #dce9e1;
 }
 
 .dot {

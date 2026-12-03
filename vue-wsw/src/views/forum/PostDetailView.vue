@@ -443,8 +443,8 @@ onMounted(load)
 /* 「回复 @某人」标记：二级回复必须一眼看出在回谁 */
 .to-name {
   font-size: 12px;
-  color: #409eff;
-  background: #ecf5ff;
+  color: var(--wsw-primary);
+  background: var(--wsw-primary-100);
   padding: 1px 6px;
   border-radius: 4px;
 }

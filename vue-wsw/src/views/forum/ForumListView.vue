@@ -218,12 +218,12 @@ onMounted(load)
 .post {
   padding: 16px 8px;
   cursor: pointer;
-  border-bottom: 1px solid #f5f7fa;
+  border-bottom: 3px solid #b9d6c5;
   transition: background 0.2s;
 }
 
 .post:hover {
-  background: #fafcff;
+  background: #f8fcf9;
 }
 
 .post-head {

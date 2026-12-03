@@ -236,7 +236,7 @@ onMounted(load)
 }
 
 .link {
-  color: #409eff;
+  color: var(--wsw-primary);
   cursor: pointer;
 }
 

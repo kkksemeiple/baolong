@@ -105,7 +105,7 @@ watch(
               :percentage="percent(m.key, detail[m.key])"
               :show-text="false"
               :stroke-width="6"
-              :color="'invert' in m && m.invert ? '#f59e0b' : '#409eff'"
+              :color="'invert' in m && m.invert ? '#f59e0b' : '#2E6B4F'"
             />
             <div class="metric-foot">权重 {{ m.weight }}</div>
           </div>
@@ -165,7 +165,7 @@ watch(
 .score {
   display: flex;
   align-items: baseline;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .score .num {

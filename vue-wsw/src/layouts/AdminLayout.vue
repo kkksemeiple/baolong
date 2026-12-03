@@ -7,6 +7,7 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
 import { useUserStore } from '@/stores/user'
+import DinoLogo from '@/components/brand/DinoLogo.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -28,7 +29,7 @@ const activeMenu = computed(() => route.path)
   <el-container class="admin-layout">
     <el-aside width="220px" class="aside">
       <div class="brand">
-        <span class="brand-mark">暴</span>
+        <DinoLogo :size="34" />
         <div>
           <div class="brand-title">暴龙万事屋</div>
           <div class="brand-sub">管理后台</div>
@@ -76,7 +77,7 @@ const activeMenu = computed(() => route.path)
 .aside {
   display: flex;
   flex-direction: column;
-  background: #1f2d3d;
+  background: var(--wsw-deep);
 }
 
 .brand {
@@ -87,19 +88,6 @@ const activeMenu = computed(() => route.path)
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-.brand-mark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  font-size: 16px;
-  font-weight: 700;
-  color: #fff;
-  background: linear-gradient(135deg, #409eff, #2f7ce0);
-  border-radius: 8px;
-}
-
 .brand-title {
   font-size: 14px;
   font-weight: 600;
@@ -108,7 +96,7 @@ const activeMenu = computed(() => route.path)
 
 .brand-sub {
   font-size: 12px;
-  color: #8b98a5;
+  color: #a9c9b8;
 }
 
 .menu {
@@ -118,17 +106,17 @@ const activeMenu = computed(() => route.path)
 }
 
 .menu :deep(.el-menu-item) {
-  color: #c0c4cc;
+  color: #c9ded2;
 }
 
 .menu :deep(.el-menu-item:hover) {
   color: #fff;
-  background: #2b3a4d;
+  background: #235741;
 }
 
 .menu :deep(.el-menu-item.is-active) {
   color: #fff;
-  background: #409eff;
+  background: var(--wsw-primary);
 }
 
 .aside-footer {
@@ -137,7 +125,7 @@ const activeMenu = computed(() => route.path)
 }
 
 .aside-footer :deep(.el-button) {
-  color: #c0c4cc;
+  color: #c9ded2;
 }
 
 .header {
@@ -145,13 +133,13 @@ const activeMenu = computed(() => route.path)
   align-items: center;
   justify-content: space-between;
   background: #fff;
-  border-bottom: 1px solid #ebeef5;
+  border-bottom: 1px solid #dce9e1;
 }
 
 .page-title {
   font-size: 16px;
   font-weight: 600;
-  color: #303133;
+  color: var(--wsw-deeper);
 }
 
 .header-right {
@@ -162,12 +150,12 @@ const activeMenu = computed(() => route.path)
 
 .user {
   font-size: 14px;
-  color: #606266;
+  color: #4d6557;
 }
 
 .main {
   padding: 20px;
-  background: #f5f7fa;
+  background: var(--wsw-bg);
 }
 
 .mr-4 {
