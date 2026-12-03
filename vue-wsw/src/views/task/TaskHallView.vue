@@ -180,7 +180,7 @@ async function handleClaim(task: Task) {
   try {
     await ElMessageBox.confirm(
       `确认接取「${task.title}」吗？接单后请按时完成，无故放弃会扣成交额 10% 的违约金，`
-        + '余额不足会记欠款，7 天内不补齐将被永久封禁。',
+        + '余额不足会记欠款，7 天内不影响正常使用；逾期未补齐将暂时不能发布任务和帖子。',
       '接取任务',
       { type: 'warning', confirmButtonText: '确认接单' },
     )

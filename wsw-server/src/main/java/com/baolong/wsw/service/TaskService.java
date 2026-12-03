@@ -96,8 +96,8 @@ public class TaskService {
         if (!creditService.canAccept(userId)) {
             throw BizException.of(ResultCode.CREDIT_LIMIT);
         }
-        // 有欠款（未补齐）的账户不能发布任务
-        walletService.requireNoOutstandingDebt(userId, "发布任务");
+        // 欠款满 7 天仍未补齐的账户不能发布任务
+        walletService.requireNotDebtOverdue(userId);
 
         LocalDateTime start = req.startTime() != null ? req.startTime() : req.deadline().minusHours(2);
         int duration = req.durationMinutes() != null && req.durationMinutes() > 0
@@ -240,9 +240,6 @@ public class TaskService {
                 || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(claimant.getAuthStatus())) {
             throw BizException.badRequest("接单前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
         }
-        // 违约金未补齐的账户在限制期内不能接单
-        walletService.requireNoDebtRestriction(userId);
-
         ConflictChecker.Result conflict = checkConflict(userId, task);
         if (conflict.blocked()) {
             throw BizException.of(ResultCode.CONFLICT_SCHEDULE);
@@ -478,7 +475,7 @@ public class TaskService {
         notificationService.pushTask(userId, "已放弃任务，违约金已记账",
                 "「" + task.getTitle() + "」违约金 " + penalty + " 屋币（成交额 "
                         + penaltyPercent + "%），请在 " + repayDays
-                        + " 天内补齐；期间无法接单、发布任务或发帖，逾期将永久封禁。", taskId);
+                        + " 天内补齐；7 天内不影响正常使用，逾期未补齐将暂时不能发布任务和帖子。", taskId);
         notificationService.pushTask(task.getPublisherId(), "接单方放弃了任务",
                 "「" + task.getTitle() + "」已重新回到任务大厅，你获得违约金补偿 "
                         + publisherShare + " 屋币；报酬 " + task.getReward() + " 屋币仍在冻结中",

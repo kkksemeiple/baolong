@@ -131,54 +131,27 @@ public class WalletService {
         accountMapper.markDebtDue(userId, days);
     }
 
-    /**
-     * 是否处于「违约金未补齐」的限制期。
-     * <p>返回 null 表示不受限；否则返回账户（调用方可以读到截止时间用于提示）。
-     */
-    public WalletAccount debtRestriction(Long userId) {
+    /** 欠款是否已超过补齐期限（欠款满 7 天仍未补齐）。 */
+    public boolean isDebtOverdue(Long userId) {
         WalletAccount account = findAccount(userId);
         if (account == null) {
-            return null;
+            return false;
         }
         long debt = account.getDebt() == null ? 0 : account.getDebt();
-        if (debt > 0 && account.getDebtDueAt() != null) {
-            return account;
-        }
-        return null;
-    }
-
-    /** 受限账户不允许接单 / 发布任务 */
-    public void requireNoDebtRestriction(Long userId) {
-        WalletAccount account = debtRestriction(userId);
-        if (account == null) {
-            return;
-        }
-        String due = account.getDebtDueAt().format(
-                java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"));
-        throw BizException.badRequest("你还有 " + account.getDebt()
-                + " 屋币违约金未补齐，请在 " + due + " 前还清，期间无法接单或发布任务");
-    }
-
-    /** 是否尚有未补齐的欠款（违约金） */
-    public boolean hasOutstandingDebt(Long userId) {
-        WalletAccount account = findAccount(userId);
-        return account != null && account.getDebt() != null && account.getDebt() > 0;
+        return debt > 0 && account.getDebtDueAt() != null
+                && account.getDebtDueAt().isBefore(LocalDateTime.now());
     }
 
     /**
-     * 只要账户尚有欠款（不论是否逾期），即不允许发布任务 / 发帖。
-     * <p>欠款在还清前会一直挂账，用户需先补齐欠款才能再次发布任务或发帖。
+     * 欠款满 7 天仍未补齐的账户，禁止发布任务与发帖。
+     * <p>欠款后 7 天内仍可正常使用所有功能；超过 7 天未补齐才限制发布任务/发帖，
+     * 补齐欠款后自动解除。
      */
-    public void requireNoOutstandingDebt(Long userId, String action) {
-        WalletAccount account = findAccount(userId);
-        if (account == null) {
+    public void requireNotDebtOverdue(Long userId) {
+        if (!isDebtOverdue(userId)) {
             return;
         }
-        long debt = account.getDebt() == null ? 0 : account.getDebt();
-        if (debt > 0) {
-            throw BizException.badRequest("你还有 " + debt
-                    + " 屋币欠款未补齐，请先补齐后再" + action);
-        }
+        throw BizException.badRequest("您的欠款已超过 7 天未补齐，暂时不能发布任务和帖子，请先补齐欠款后再试");
     }
 
     /** 管理员发币 / 注册赠送 */

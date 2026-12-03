@@ -22,7 +22,7 @@ const loading = ref(false)
 const typeFilter = ref<TransType | ''>('')
 const repaying = ref(false)
 
-/** 用可用余额偿还欠款；还清后后端自动解除接单/发布限制 */
+/** 用可用余额偿还欠款；还清后后端自动解除发布任务/发帖限制 */
 async function repayDebt() {
   if (!wallet.value || wallet.value.available <= 0) return
   repaying.value = true
@@ -117,7 +117,7 @@ onMounted(loadAll)
       </template>
       <div class="debt-body">
         <p v-if="wallet.debtRestricted">
-          有欠款未补齐期间无法接单、发布任务或发帖；逾期未补齐将永久封禁账号，且该实名身份无法再次注册。
+          欠款超过 7 天未补齐，将暂时不能发布任务和发帖（7 天内可正常使用），请及时补齐。
         </p>
         <p v-else>欠款还清前请留意账户状态。</p>
         <p class="text-muted">

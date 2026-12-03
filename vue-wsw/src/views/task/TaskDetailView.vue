@@ -115,7 +115,7 @@ async function handleClaim() {
   try {
     await ElMessageBox.confirm(
       `确认接取「${task.value.title}」吗？接单后请按时完成，`
-        + '无故放弃会扣成交额 10% 的违约金，余额不足会记欠款，7 天内不补齐将被永久封禁。',
+        + '无故放弃会扣成交额 10% 的违约金，余额不足会记欠款；欠款超过 7 天未补齐将暂时不能发布任务和帖子（7 天内可正常使用）。',
       '接取任务',
       { type: 'warning', confirmButtonText: '确认接单' },
     )
@@ -281,7 +281,7 @@ async function doAbandon() {
     await ElMessageBox.confirm(
       `放弃后任务会重新回到大厅。违约金为成交额的 10%（约 ${penalty} 屋币），`
         + '平台与发布人各分一半；余额不足会记欠款，需在 7 天内补齐，'
-        + '期间无法接单、发布任务或发帖，逾期未补齐将永久封禁且实名身份无法再次注册。确定放弃吗？',
+        + '逾期未补齐将暂时不能发布任务和帖子（7 天内可正常使用）。确定放弃吗？',
       '放弃任务',
       { type: 'warning' },
     )

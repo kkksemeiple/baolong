@@ -381,7 +381,7 @@ export interface WalletAccount {
   total: number
   /** 违约金欠款的补齐截止时间（为空表示没有带期限的欠款） */
   debtDueAt: string | null
-  /** 是否处于「欠款未补齐，不能接单/发布」的限制期 */
+  /** 是否处于「欠款超过 7 天未补齐，不能发布任务/发帖」的限制期 */
   debtRestricted: boolean
 }
 

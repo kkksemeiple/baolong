@@ -69,7 +69,6 @@ public class AuthService {
     private final ConfigService configService;
     private final JwtUtil jwtUtil;
     private final WswProperties properties;
-    private final IdentityService identityService;
 
     // ------------------------------------------------------------------ 注册登录
 
@@ -98,9 +97,14 @@ public class AuthService {
         user.setNickname(nickname.isEmpty() ? username : nickname);
         user.setPhone(req.phone() == null ? null : req.phone().trim());
         user.setStudentNo(req.studentNo());
-        // 被永久封禁的实名身份不允许重新注册
-        if (identityService.isBlacklisted(req.studentNo())) {
-            throw BizException.conflict("该实名身份已被永久封禁，无法重新注册");
+        // 该学号/实名若属于被封禁的账号，不允许再注册新号（封禁=锁人，直到管理员解封）
+        if (req.studentNo() != null && !req.studentNo().isBlank()) {
+            Long banned = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                    .eq(User::getStudentNo, req.studentNo().trim())
+                    .eq(User::getStatus, UserStatus.BANNED.name()));
+            if (banned != null && banned > 0) {
+                throw BizException.conflict("该学号/实名已被封禁，无法重新注册，请等待管理员解封");
+            }
         }
         user.setRole(UserRole.USER.name());
         user.setStatus(UserStatus.NORMAL.name());
@@ -154,7 +158,7 @@ public class AuthService {
         }
         if (UserStatus.BANNED.name().equals(user.getStatus())) {
             writeLoginLog(user.getId(), false, ip, userAgent);
-            throw BizException.forbidden("账号已被封禁，请联系管理员");
+            throw BizException.forbidden("您的账号已被封禁，不能登录，请等待管理员解封");
         }
         clearFailures(account);
 
@@ -278,9 +282,13 @@ public class AuthService {
         }
         String studentNo = req.studentNo().trim();
         String realName = req.realName().trim();
-        // 实名身份被永久封禁（违约金逾期）后，不能再拿同一学号认证任何账号
-        if (identityService.isBlacklisted(studentNo)) {
-            throw BizException.conflict("该实名身份已被永久封禁，无法在本平台再次认证");
+        // 该学号/实名若属于被封禁的账号，不能再用于认证（锁人，直到管理员解封）
+        Long bannedIdentity = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                .eq(User::getStudentNo, studentNo)
+                .eq(User::getStatus, UserStatus.BANNED.name())
+                .ne(User::getId, userId));
+        if (bannedIdentity != null && bannedIdentity > 0) {
+            throw BizException.conflict("该学号/实名已被封禁，无法在本平台使用，请等待管理员解封");
         }
 
         // 学号唯一：同一个学号不允许同时挂在两个账号上。

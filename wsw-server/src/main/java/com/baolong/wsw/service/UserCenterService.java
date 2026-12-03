@@ -241,7 +241,7 @@ public class UserCenterService {
         long available = account.getAvailable() == null ? 0 : account.getAvailable();
         long frozen = account.getFrozen() == null ? 0 : account.getFrozen();
         long debt = account.getDebt() == null ? 0 : account.getDebt();
-        boolean restricted = debt > 0;
+        boolean restricted = walletService.isDebtOverdue(userId);
         return new UserCenterDto.WalletVO(userId, available, frozen, debt,
                 available + frozen - debt, account.getDebtDueAt(), restricted);
     }

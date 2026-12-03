@@ -39,28 +39,10 @@ public class SchemaMigrator implements ApplicationRunner {
                         """);
                 log.info("迁移：wallet_account 增加 debt_due_at");
             }
-            if (!tableExists("identity_blacklist")) {
-                jdbcTemplate.execute("""
-                        CREATE TABLE identity_blacklist
-                        (
-                            id         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-                            student_no VARCHAR(32)              DEFAULT NULL COMMENT '学号',
-                            real_name  VARCHAR(32)              DEFAULT NULL COMMENT '真实姓名',
-                            user_id    BIGINT UNSIGNED NOT NULL COMMENT '原账号 id',
-                            reason     VARCHAR(255)             DEFAULT NULL,
-                            created_at DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                            PRIMARY KEY (id),
-                            KEY idx_student (student_no),
-                            KEY idx_user (user_id)
-                        ) ENGINE = InnoDB
-                          DEFAULT CHARSET = utf8mb4 COMMENT ='实名身份黑名单'
-                        """);
-                log.info("迁移：创建 identity_blacklist");
-            }
             for (String[] row : new String[][]{
                     {"abandonPenaltyPercent", "10", "放弃任务违约金比例（成交额百分比）"},
                     {"platformPenaltySharePercent", "50", "违约金平台分成比例（其余给发布人）"},
-                    {"debtRepayDays", "7", "违约金欠款补齐期限（天），逾期永久封禁"}}) {
+                    {"debtRepayDays", "7", "违约金欠款补齐期限（天），逾期将禁用发布任务和发帖"}}) {
                 jdbcTemplate.update("""
                         INSERT IGNORE INTO system_config (cfg_key, value, remark)
                         VALUES (?, ?, ?)

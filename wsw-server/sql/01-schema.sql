@@ -483,24 +483,6 @@ CREATE TABLE `idem_record`
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='幂等记录';
 
--- ---------------------------------------------------------------------
--- 22. 实名身份黑名单（违约金逾期永久封禁后，该实名不能再注册）
--- ---------------------------------------------------------------------
-DROP TABLE IF EXISTS `identity_blacklist`;
-CREATE TABLE `identity_blacklist`
-(
-    `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-    `student_no` VARCHAR(32)              DEFAULT NULL COMMENT '学号',
-    `real_name`  VARCHAR(32)              DEFAULT NULL COMMENT '真实姓名',
-    `user_id`    BIGINT UNSIGNED NOT NULL COMMENT '原账号 id',
-    `reason`     VARCHAR(255)             DEFAULT NULL,
-    `created_at` DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    PRIMARY KEY (`id`),
-    KEY `idx_student` (`student_no`),
-    KEY `idx_user` (`user_id`)
-) ENGINE = InnoDB
-  DEFAULT CHARSET = utf8mb4 COMMENT ='实名身份黑名单';
-
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- =====================================================================
