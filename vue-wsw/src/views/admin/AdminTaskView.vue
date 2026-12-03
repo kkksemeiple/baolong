@@ -169,7 +169,7 @@ onMounted(load)
 }
 
 .title-cell:hover {
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .sub {

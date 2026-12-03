@@ -17,6 +17,8 @@ import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 import { authApi } from '@/api'
+import DinoLogo from '@/components/brand/DinoLogo.vue'
+import titleLogo from '@/assets/brand/title-logo.webp'
 
 const router = useRouter()
 
@@ -113,6 +115,11 @@ async function handleReset() {
   <div class="auth-page">
     <main class="form-panel">
       <div class="form-box">
+        <div class="brand-lockup">
+          <DinoLogo :size="52" />
+          <img :src="titleLogo" alt="暴龙万事屋" class="brand-name-img" />
+        </div>
+
         <h2 class="form-title">找回密码</h2>
         <p class="form-sub">用注册时填的登录名和手机号重置密码</p>
 
@@ -218,7 +225,9 @@ async function handleReset() {
   align-items: center;
   justify-content: center;
   min-height: 100vh;
-  background: #f5f7fa;
+  background:
+    radial-gradient(circle at 18% 8%, #e2f1e7 0, transparent 42%),
+    var(--wsw-bg);
 }
 
 .form-panel {
@@ -227,20 +236,33 @@ async function handleReset() {
   padding: 40px;
   margin: 24px;
   background: #fff;
-  border-radius: 12px;
-  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.06);
+  border-radius: 16px;
+  box-shadow: 0 18px 50px rgba(20, 61, 44, 0.1);
+}
+
+.brand-lockup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.brand-name-img {
+  display: block;
+  width: 150px;
+  height: auto;
 }
 
 .form-title {
   margin: 0 0 6px;
   font-size: 24px;
-  color: #303133;
+  color: var(--wsw-text);
 }
 
 .form-sub {
   margin: 0 0 24px;
   font-size: 13px;
-  color: #909399;
+  color: var(--wsw-muted);
 }
 
 .steps {
@@ -251,17 +273,19 @@ async function handleReset() {
   width: 100%;
   height: 44px;
   font-size: 15px;
+  letter-spacing: 4px;
 }
 
 .back {
   margin-top: 20px;
   font-size: 13px;
-  color: #909399;
+  color: var(--wsw-muted);
   text-align: center;
 }
 
 .link {
-  color: #409eff;
+  color: var(--wsw-primary);
+  font-weight: 600;
 }
 
 .mb-16 {

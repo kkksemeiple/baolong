@@ -110,7 +110,7 @@ const canClaim = computed(
 }
 
 .type-icon {
-  color: #409eff;
+  color: var(--wsw-primary);
   flex-shrink: 0;
 }
 

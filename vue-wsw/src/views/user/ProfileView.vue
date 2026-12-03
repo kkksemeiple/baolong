@@ -274,7 +274,7 @@ onMounted(() => {
 }
 
 .stat.clickable .stat-label {
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .stat-label .el-icon {
@@ -285,7 +285,7 @@ onMounted(() => {
 .stat-value {
   font-size: 22px;
   font-weight: 700;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .stat-label {

@@ -143,7 +143,7 @@ onMounted(() => load(true))
 }
 
 .post-title:hover {
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .post-excerpt {

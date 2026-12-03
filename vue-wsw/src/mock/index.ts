@@ -42,7 +42,7 @@ const daysAgo = (n: number, hour = 10): string => {
 }
 
 /** 生成一个纯色圆形头像（SVG data URI），离线可用 */
-const avatar = (name: string, color = '#409EFF'): string => {
+const avatar = (name: string, color = '#2E6B4F'): string => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" rx="40" fill="${color}"/><text x="40" y="53" font-size="34" fill="#fff" text-anchor="middle" font-family="sans-serif">${name.slice(0, 1)}</text></svg>`
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`
 }
@@ -84,7 +84,7 @@ const users: MockUser[] = [
     role: 'ADMIN',
     password: 'abc12345',
     nickname: '林小满',
-    avatar: avatar('林', '#409EFF'),
+    avatar: avatar('林', '#2E6B4F'),
     phone: '13800138000',
     creditScore: 102,
     status: 'NORMAL',
@@ -671,7 +671,7 @@ let reports = [
     taskId: 108,
     postId: null,
     targetTitle: '帮忙带一份晚饭到自习室',
-    reporter: { id: 1, nickname: '林小满', avatar: avatar('林', '#409EFF'), creditScore: 102 },
+    reporter: { id: 1, nickname: '林小满', avatar: avatar('林', '#2E6B4F'), creditScore: 102 },
     reason: '接单后一直没送到，联系也不回，饭点都过了。',
     evidence: [],
     status: 'PENDING',
@@ -698,7 +698,7 @@ let disputes = [
     id: 1201,
     taskId: 108,
     taskTitle: '帮忙带一份晚饭到自习室',
-    publisher: { id: 1, nickname: '林小满', avatar: avatar('林', '#409EFF'), creditScore: 102 },
+    publisher: { id: 1, nickname: '林小满', avatar: avatar('林', '#2E6B4F'), creditScore: 102 },
     taker: { id: 3, nickname: '陈雨', avatar: avatar('陈', '#E6A23C'), creditScore: 55 },
     frozenAmount: 7,
     initiatorId: 1,
@@ -714,7 +714,7 @@ let disputes = [
     taskId: 106,
     taskTitle: '帮忙搬两箱书上五楼',
     publisher: { id: 2, nickname: '赵磊', avatar: avatar('赵', '#67C23A'), creditScore: 88 },
-    taker: { id: 1, nickname: '林小满', avatar: avatar('林', '#409EFF'), creditScore: 102 },
+    taker: { id: 1, nickname: '林小满', avatar: avatar('林', '#2E6B4F'), creditScore: 102 },
     frozenAmount: 30,
     initiatorId: 1,
     reason: '已经搬完并拍照了，委托方一直不确认，申请介入。',

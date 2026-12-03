@@ -366,11 +366,11 @@ watch(activeId, () => {
 }
 
 .conv:hover {
-  background: #fafcff;
+  background: #f8fcf9;
 }
 
 .conv.active {
-  background: #ecf5ff;
+  background: var(--wsw-primary-100);
 }
 
 .conv-main {
@@ -480,7 +480,7 @@ watch(activeId, () => {
 
 .msg.mine .bubble {
   color: #fff;
-  background: #409eff;
+  background: var(--wsw-primary);
 }
 
 .msg-time {

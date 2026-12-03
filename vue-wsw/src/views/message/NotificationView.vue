@@ -179,11 +179,11 @@ onMounted(load)
 }
 
 .item:hover {
-  background: #fafcff;
+  background: #f8fcf9;
 }
 
 .item.unread {
-  background: #f7fbff;
+  background: #f7fcf8;
 }
 
 .item-head {

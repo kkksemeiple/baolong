@@ -3,6 +3,44 @@
    只放与业务无关的通用规则；组件内的样式一律写在各自 <style scoped> 里
    ============================================================ */
 
+/* ------------------------------------------------------------
+ * 主题变量：墨绿色品牌体系
+ * 所有页面统一引用这里的变量，避免再散落硬编码蓝色
+ * ---------------------------------------------------------- */
+:root {
+  /* 品牌色阶 */
+  --wsw-deep: #1f4d3a;
+  --wsw-deeper: #143d2c;
+  --wsw-primary: #2e6b4f;
+  --wsw-primary-dark: #24553f;
+  --wsw-primary-light-3: #5e947b;
+  --wsw-primary-light-5: #88b39d;
+  --wsw-primary-light-7: #b5d2c3;
+  --wsw-primary-light-8: #cce0d5;
+  --wsw-primary-light-9: #e6f0ea;
+  --wsw-primary-100: #e3f2e8;
+  --wsw-primary-50: #f0f8f2;
+
+  /* 辅助色 */
+  --wsw-mint: #e9f4ec;
+  --wsw-mint-soft: #f3faf5;
+  --wsw-yellow: #f6c445;
+  --wsw-text: #2a3a32;
+  --wsw-muted: #6f8578;
+  --wsw-border: #d7e2da;
+  --wsw-bg: #f4f8f5;
+
+  /* Element Plus 主色覆盖（按钮 / 链接 / 选中态 / 输入框聚焦等） */
+  --el-color-primary: var(--wsw-primary);
+  --el-color-primary-rgb: 46, 107, 79;
+  --el-color-primary-light-3: var(--wsw-primary-light-3);
+  --el-color-primary-light-5: var(--wsw-primary-light-5);
+  --el-color-primary-light-7: var(--wsw-primary-light-7);
+  --el-color-primary-light-8: var(--wsw-primary-light-8);
+  --el-color-primary-light-9: var(--wsw-primary-light-9);
+  --el-color-primary-dark-2: var(--wsw-primary-dark);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -20,14 +58,19 @@ body {
     'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial,
     sans-serif;
   font-size: 14px;
-  color: #303133;
-  background-color: #f5f7fa;
+  color: var(--wsw-text);
+  background-color: var(--wsw-bg);
   -webkit-font-smoothing: antialiased;
 }
 
 a {
   color: inherit;
   text-decoration: none;
+}
+
+::selection {
+  color: #fff;
+  background: var(--wsw-primary);
 }
 
 /* ---------- 常用布局工具类 ---------- */

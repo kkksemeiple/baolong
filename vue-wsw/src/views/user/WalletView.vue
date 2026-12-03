@@ -215,7 +215,7 @@ onMounted(loadAll)
 
 .balance-card {
   border-radius: 10px;
-  background: linear-gradient(135deg, #ecf5ff, #fff);
+  background: linear-gradient(135deg, var(--wsw-primary-100), #fff);
 }
 
 .balance-card :deep(.el-card__body) {
@@ -234,7 +234,7 @@ onMounted(loadAll)
   margin: 6px 0;
   font-size: 36px;
   font-weight: 700;
-  color: #409eff;
+  color: var(--wsw-primary);
 }
 
 .unit {
