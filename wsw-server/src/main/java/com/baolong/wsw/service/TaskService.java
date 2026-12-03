@@ -96,8 +96,8 @@ public class TaskService {
         if (!creditService.canAccept(userId)) {
             throw BizException.of(ResultCode.CREDIT_LIMIT);
         }
-        // 违约金未补齐的账户在限制期内不能发布任务
-        walletService.requireNoDebtRestriction(userId);
+        // 有欠款（未补齐）的账户不能发布任务
+        walletService.requireNoOutstandingDebt(userId, "发布任务");
 
         LocalDateTime start = req.startTime() != null ? req.startTime() : req.deadline().minusHours(2);
         int duration = req.durationMinutes() != null && req.durationMinutes() > 0
@@ -478,7 +478,7 @@ public class TaskService {
         notificationService.pushTask(userId, "已放弃任务，违约金已记账",
                 "「" + task.getTitle() + "」违约金 " + penalty + " 屋币（成交额 "
                         + penaltyPercent + "%），请在 " + repayDays
-                        + " 天内补齐；期间无法接单或发布任务，逾期将永久封禁。", taskId);
+                        + " 天内补齐；期间无法接单、发布任务或发帖，逾期将永久封禁。", taskId);
         notificationService.pushTask(task.getPublisherId(), "接单方放弃了任务",
                 "「" + task.getTitle() + "」已重新回到任务大厅，你获得违约金补偿 "
                         + publisherShare + " 屋币；报酬 " + task.getReward() + " 屋币仍在冻结中",

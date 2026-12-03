@@ -59,6 +59,7 @@ public class ForumService {
     private final UserCreditMapper userCreditMapper;
     private final AuditService auditService;
     private final NotificationService notificationService;
+    private final WalletService walletService;
 
     // ------------------------------------------------------------------ 帖子
 
@@ -127,6 +128,8 @@ public class ForumService {
 
     @Transactional(rollbackFor = Exception.class)
     public ForumDto.PostVO create(Long userId, ForumDto.CreatePostReq req) {
+        // 有欠款（未补齐）的账户不能发帖
+        walletService.requireNoOutstandingDebt(userId, "发帖");
         Post post = new Post();
         post.setTitle(req.title().trim());
         post.setContent(req.content());

@@ -159,6 +159,28 @@ public class WalletService {
                 + " 屋币违约金未补齐，请在 " + due + " 前还清，期间无法接单或发布任务");
     }
 
+    /** 是否尚有未补齐的欠款（违约金） */
+    public boolean hasOutstandingDebt(Long userId) {
+        WalletAccount account = findAccount(userId);
+        return account != null && account.getDebt() != null && account.getDebt() > 0;
+    }
+
+    /**
+     * 只要账户尚有欠款（不论是否逾期），即不允许发布任务 / 发帖。
+     * <p>欠款在还清前会一直挂账，用户需先补齐欠款才能再次发布任务或发帖。
+     */
+    public void requireNoOutstandingDebt(Long userId, String action) {
+        WalletAccount account = findAccount(userId);
+        if (account == null) {
+            return;
+        }
+        long debt = account.getDebt() == null ? 0 : account.getDebt();
+        if (debt > 0) {
+            throw BizException.badRequest("你还有 " + debt
+                    + " 屋币欠款未补齐，请先补齐后再" + action);
+        }
+    }
+
     /** 管理员发币 / 注册赠送 */
     @Transactional(rollbackFor = Exception.class)
     public void grant(Long userId, long amount, BizType bizType, Long bizId,

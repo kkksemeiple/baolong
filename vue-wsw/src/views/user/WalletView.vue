@@ -117,7 +117,7 @@ onMounted(loadAll)
       </template>
       <div class="debt-body">
         <p v-if="wallet.debtRestricted">
-          违约金未补齐期间无法接单或发布任务；逾期未补齐将永久封禁账号，且该实名身份无法再次注册。
+          有欠款未补齐期间无法接单、发布任务或发帖；逾期未补齐将永久封禁账号，且该实名身份无法再次注册。
         </p>
         <p v-else>欠款还清前请留意账户状态。</p>
         <p class="text-muted">
