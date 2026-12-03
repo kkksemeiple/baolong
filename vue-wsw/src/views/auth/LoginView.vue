@@ -160,10 +160,6 @@ function fillDemo() {
             <el-button link type="primary" @click="fillDemo">一键填入</el-button>
           </template>
         </el-alert>
-
-        <p class="agreement">
-          登录即表示同意《用户协议》与《隐私政策》。平台内屋币不可充值、提现或转让。
-        </p>
       </div>
     </main>
   </div>
@@ -335,14 +331,6 @@ function fillDemo() {
 
 .mock-tip {
   margin-top: 20px;
-}
-
-.agreement {
-  margin-top: 24px;
-  font-size: 12px;
-  line-height: 1.7;
-  color: #b3c0b7;
-  text-align: center;
 }
 
 /* ============================================================
