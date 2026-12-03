@@ -215,14 +215,32 @@ public class InteractionService {
     // ------------------------------------------------------------------ 举报
 
     @Transactional(rollbackFor = Exception.class)
-    public void reportTask(Long taskId, Long reporterId, String type, String reason, String evidence) {
+    public void reportTask(Long taskId, Long reporterId, String type, String targetRole,
+                           String reason, String evidence) {
         // 欠款超过 7 天未补齐时，任务只能查看，不能举报
         walletService.requireNotDebtOverdue(reporterId);
         Task task = requireTask(taskId);
-        if (task.getPublisherId().equals(reporterId)) {
-            throw BizException.badRequest("不能举报自己的任务");
+        String role = (targetRole == null || targetRole.isBlank())
+                ? "PUBLISHER" : targetRole.trim().toUpperCase();
+        Long reportedUserId;
+        if ("CLAIMANT".equals(role)) {
+            // 举报接单人：通常由发布人对已接单的人发起
+            Long claimantId = task.getClaimantId();
+            if (claimantId == null) {
+                throw BizException.badRequest("该任务还没有接单人，无法举报接单人");
+            }
+            if (claimantId.equals(reporterId)) {
+                throw BizException.badRequest("不能举报自己");
+            }
+            reportedUserId = claimantId;
+        } else {
+            role = "PUBLISHER";
+            if (task.getPublisherId().equals(reporterId)) {
+                throw BizException.badRequest("不能举报自己的任务");
+            }
+            reportedUserId = task.getPublisherId();
         }
-        submitReport(taskId, null, task.getTitle(), task.getPublisherId(),
+        submitReport(taskId, null, task.getTitle(), reportedUserId, role,
                 reporterId, type, reason, evidence);
     }
 
@@ -237,14 +255,15 @@ public class InteractionService {
         if (post.getAuthorId().equals(reporterId)) {
             throw BizException.badRequest("不能举报自己的帖子");
         }
-        submitReport(null, postId, post.getTitle(), post.getAuthorId(),
+        submitReport(null, postId, post.getTitle(), post.getAuthorId(), null,
                 reporterId, type, reason, evidence);
     }
 
     // ------------------------------------------------------------------ 内部
 
     private void submitReport(Long taskId, Long postId, String targetTitle, Long authorId,
-                              Long reporterId, String type, String reason, String evidence) {
+                              String targetRole, Long reporterId, String type, String reason,
+                              String evidence) {
         // 入参收口：type 必须在枚举内（否则后台列表会显示一串怪值），
         // reason/evidence 要卡住长度 —— 列是 VARCHAR(500)/VARCHAR(1000)，
         // 超长会变成 500 数据库异常，用户只看到「服务器开小差了」。
@@ -275,6 +294,7 @@ public class InteractionService {
         report.setType(reportType);
         report.setTaskId(taskId);
         report.setPostId(postId);
+        report.setTargetRole(targetRole);
         report.setTargetTitle(targetTitle);
         report.setReporterId(reporterId);
         report.setReason(text);

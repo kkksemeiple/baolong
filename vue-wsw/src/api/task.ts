@@ -145,7 +145,7 @@ export function unfavoriteTask(id: number) {
 /** 举报任务 */
 export function reportTask(
   id: number,
-  data: { type: string; reason: string; evidence?: string[] },
+  data: { type: string; targetRole?: 'PUBLISHER' | 'CLAIMANT'; reason: string; evidence?: string[] },
 ) {
   return post<void>(`/tasks/${id}/report`, data)
 }

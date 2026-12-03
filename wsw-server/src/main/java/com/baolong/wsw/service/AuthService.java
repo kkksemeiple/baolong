@@ -80,9 +80,29 @@ public class AuthService {
         if (exists != null && exists > 0) {
             throw BizException.conflict("登录名已被占用");
         }
-        if (req.phone() != null) {
+        // 手机号是唯一的找回密码凭据，必须填写（前端已必填，这里兜底防止绕过前端直接调接口）
+        if (req.phone() == null || req.phone().isBlank()) {
+            throw BizException.badRequest("请填写手机号，用于找回密码");
+        }
+        // 学号 / 手机号若属于被封禁的账号，不允许再注册新号（封禁=锁人，直到管理员解封）
+        if (req.studentNo() != null && !req.studentNo().isBlank()) {
+            Long banned = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                    .eq(User::getStudentNo, req.studentNo().trim())
+                    .eq(User::getStatus, UserStatus.BANNED.name()));
+            if (banned != null && banned > 0) {
+                throw BizException.conflict("该学号/实名已被封禁，无法重新注册，请等待管理员解封");
+            }
+        }
+        if (req.phone() != null && !req.phone().isBlank()) {
+            String phoneInput = req.phone().trim();
+            Long bannedPhone = userMapper.selectCount(Wrappers.<User>lambdaQuery()
+                    .eq(User::getPhone, phoneInput)
+                    .eq(User::getStatus, UserStatus.BANNED.name()));
+            if (bannedPhone != null && bannedPhone > 0) {
+                throw BizException.conflict("该手机号所属账号已被封禁，无法重新注册，请等待管理员解封");
+            }
             Long phoneExists = userMapper.selectCount(
-                    Wrappers.<User>lambdaQuery().eq(User::getPhone, req.phone()));
+                    Wrappers.<User>lambdaQuery().eq(User::getPhone, phoneInput));
             if (phoneExists != null && phoneExists > 0) {
                 throw BizException.conflict("手机号已被注册");
             }
@@ -97,15 +117,6 @@ public class AuthService {
         user.setNickname(nickname.isEmpty() ? username : nickname);
         user.setPhone(req.phone() == null ? null : req.phone().trim());
         user.setStudentNo(req.studentNo());
-        // 该学号/实名若属于被封禁的账号，不允许再注册新号（封禁=锁人，直到管理员解封）
-        if (req.studentNo() != null && !req.studentNo().isBlank()) {
-            Long banned = userMapper.selectCount(Wrappers.<User>lambdaQuery()
-                    .eq(User::getStudentNo, req.studentNo().trim())
-                    .eq(User::getStatus, UserStatus.BANNED.name()));
-            if (banned != null && banned > 0) {
-                throw BizException.conflict("该学号/实名已被封禁，无法重新注册，请等待管理员解封");
-            }
-        }
         user.setRole(UserRole.USER.name());
         user.setStatus(UserStatus.NORMAL.name());
         user.setAuthStatus(AuthStatus.NONE.name());
@@ -127,7 +138,7 @@ public class AuthService {
         // 注册即登录，也要留一条登录记录；否则「最近登录记录」在刚注册的账号上是空的，
         // 看起来像功能坏了。
         String[] info = clientInfo();
-        writeLoginLog(user.getId(), true, info[0], info[1]);
+        writeLoginLog(user.getId(), true, info[0], info[1], null);
 
         // 欢迎语里的金额必须读配置，不能写死 100——
         // 后台把「新用户注册赠送」改成 120 之后，钱包已经发 120，文案却还写 100。
@@ -153,18 +164,18 @@ public class AuthService {
                 Wrappers.<User>lambdaQuery().eq(User::getUsername, account));
         if (user == null || !ENCODER.matches(req.password(), user.getPasswordHash())) {
             recordFailure(account);
-            writeLoginLog(user == null ? null : user.getId(), false, ip, userAgent);
+            writeLoginLog(user == null ? null : user.getId(), false, ip, userAgent, "账号或密码不正确");
             throw BizException.of(ResultCode.UNAUTHORIZED, "账号或密码不正确");
         }
         if (UserStatus.BANNED.name().equals(user.getStatus())) {
-            writeLoginLog(user.getId(), false, ip, userAgent);
+            writeLoginLog(user.getId(), false, ip, userAgent, "账号已被封禁");
             throw BizException.forbidden("您的账号已被封禁，不能登录，请等待管理员解封");
         }
         clearFailures(account);
 
         user.setLastActiveAt(LocalDateTime.now());
         userMapper.updateById(user);
-        writeLoginLog(user.getId(), true, ip, userAgent);
+        writeLoginLog(user.getId(), true, ip, userAgent, null);
         return issueToken(user);
     }
 
@@ -206,7 +217,11 @@ public class AuthService {
             recordFailure(account);
             throw BizException.notFound("账号不存在");
         }
-        if (user.getPhone() == null || !user.getPhone().equals(req.phone())) {
+        if (user.getPhone() == null || user.getPhone().isBlank()) {
+            recordFailure(account);
+            throw BizException.badRequest("该账号未绑定手机号，无法自助找回密码，请联系管理员");
+        }
+        if (!user.getPhone().equals(req.phone())) {
             recordFailure(account);
             throw BizException.badRequest("手机号与账号不匹配");
         }
@@ -224,7 +239,11 @@ public class AuthService {
             recordFailure(account);
             throw BizException.notFound("账号不存在");
         }
-        if (user.getPhone() == null || !user.getPhone().equals(req.phone())) {
+        if (user.getPhone() == null || user.getPhone().isBlank()) {
+            recordFailure(account);
+            throw BizException.badRequest("该账号未绑定手机号，无法自助找回密码，请联系管理员");
+        }
+        if (!user.getPhone().equals(req.phone())) {
             recordFailure(account);
             throw BizException.badRequest("手机号与账号不匹配");
         }
@@ -367,12 +386,31 @@ public class AuthService {
                 || "localhost".equalsIgnoreCase(value)) {
             return "本机";
         }
-        if (value.startsWith("192.168.") || value.startsWith("10.") || value.startsWith("172.16.")
-                || value.startsWith("172.17.") || value.startsWith("172.18.") || value.startsWith("172.19.")
-                || value.startsWith("172.2") || value.startsWith("172.30.") || value.startsWith("172.31.")) {
+        if (isPrivateIpv4(value)) {
             return "局域网";
         }
         return "外网";
+    }
+
+    /** 私有 IPv4：10.0.0.0/8、172.16.0.0/12、192.168.0.0/16 */
+    private static boolean isPrivateIpv4(String value) {
+        String[] parts = value.split("\\.");
+        if (parts.length != 4) {
+            return false;
+        }
+        try {
+            int a = Integer.parseInt(parts[0]);
+            int b = Integer.parseInt(parts[1]);
+            if (a == 10) {
+                return true;
+            }
+            if (a == 192 && b == 168) {
+                return true;
+            }
+            return a == 172 && b >= 16 && b <= 31;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 
     // ------------------------------------------------------------------ 内部
@@ -413,13 +451,14 @@ public class AuthService {
                 user.getCreatedAt());
     }
 
-    private void writeLoginLog(Long userId, boolean success, String ip, String userAgent) {
+    private void writeLoginLog(Long userId, boolean success, String ip, String userAgent, String msg) {
         try {
             LoginLog log = new LoginLog();
             log.setUserId(userId);
             log.setIp(ip);
             log.setDevice(truncate(userAgent, 200));
             log.setSuccess(success);
+            log.setMsg(truncate(msg, 200));
             log.setCreatedAt(LocalDateTime.now());
             loginLogMapper.insert(log);
         } catch (Exception e) {

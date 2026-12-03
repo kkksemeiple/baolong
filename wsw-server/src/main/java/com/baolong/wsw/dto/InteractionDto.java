@@ -43,7 +43,7 @@ public final class InteractionDto {
     }
 
     /** 举报 */
-    public record ReportReq(String type, String reason, String evidence) {
+    public record ReportReq(String type, String targetRole, String reason, String evidence) {
     }
 
     /** 上传结果 */

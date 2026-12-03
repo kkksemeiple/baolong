@@ -51,6 +51,11 @@ public class JwtUtil {
     void initSecret() {
         String configured = properties.getJwt().getSecret();
         if (configured != null && !configured.isBlank()) {
+            // HS256 要求密钥至少 32 字节；不在这里拦，就会等到每个请求解析时抛 WeakKeyException
+            if (configured.getBytes(StandardCharsets.UTF_8).length < 32) {
+                throw new IllegalStateException(
+                        "WSW_JWT_SECRET 至少需要 32 字节（当前 " + configured.getBytes(StandardCharsets.UTF_8).length + " 字节）");
+            }
             return;
         }
         String generated = readOrCreateLocalSecret();

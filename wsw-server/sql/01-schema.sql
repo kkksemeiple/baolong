@@ -360,6 +360,7 @@ CREATE TABLE `report`
     `type`         VARCHAR(24)     NOT NULL COMMENT 'ILLEGAL_CONTENT/NO_SHOW/FAKE_DELIVERY/HARASS/OTHER',
     `task_id`      BIGINT UNSIGNED          DEFAULT NULL,
     `post_id`      BIGINT UNSIGNED          DEFAULT NULL,
+    `target_role`  VARCHAR(16)             DEFAULT NULL COMMENT '举报对象：PUBLISHER/CLAIMANT（仅任务举报）',
     `target_title` VARCHAR(128)    NOT NULL DEFAULT '',
     `reporter_id`  BIGINT UNSIGNED NOT NULL,
     `reason`       VARCHAR(500)    NOT NULL,

@@ -39,6 +39,14 @@ public class SchemaMigrator implements ApplicationRunner {
                         """);
                 log.info("迁移：wallet_account 增加 debt_due_at");
             }
+            if (!columnExists("report", "target_role")) {
+                jdbcTemplate.execute("""
+                        ALTER TABLE report
+                            ADD COLUMN target_role VARCHAR(16) NULL
+                                COMMENT '举报对象：PUBLISHER/CLAIMANT（仅任务举报）' AFTER post_id
+                        """);
+                log.info("迁移：report 增加 target_role");
+            }
             for (String[] row : new String[][]{
                     {"abandonPenaltyPercent", "10", "放弃任务违约金比例（成交额百分比）"},
                     {"platformPenaltySharePercent", "50", "违约金平台分成比例（其余给发布人）"},

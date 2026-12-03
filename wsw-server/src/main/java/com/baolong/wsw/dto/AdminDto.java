@@ -245,7 +245,7 @@ public final class AdminDto {
     public record AccountAuditVO(
             Long userId,
             String username,
-            /** 账面值：可用 + 冻结 − 欠款 */
+            /** 账面值：可用 − 欠款（冻结是任务占用的镜像，不进流水对账） */
             long balance,
             /** 流水推算值 */
             long calculated

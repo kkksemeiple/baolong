@@ -31,6 +31,8 @@ public final class AuthDto {
             String nickname,
 
             // 中国大陆手机号标准写法：11 位、1 开头、第二位 3~9（与前端 /^1[3-9]\d{9}$/ 完全一致）
+            // 必填：课程项目没有邮箱/短信，手机号是唯一的「忘记密码」找回凭据，留空会导致账号永久无法重置密码
+            @NotBlank(message = "请填写手机号，用于找回密码")
             @Pattern(regexp = "^1[3-9]\\d{9}$", message = "手机号格式不正确")
             String phone,
 

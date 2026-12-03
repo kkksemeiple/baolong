@@ -24,6 +24,9 @@ public class Report {
 
     private Long postId;
 
+    /** 举报对象：PUBLISHER / CLAIMANT，仅任务举报使用；为空时按 PUBLISHER 处理 */
+    private String targetRole;
+
     /** 冗余标题，方便管理端列表直接展示 */
     private String targetTitle;
 

@@ -312,12 +312,21 @@ async function doDispute() {
 /* ---------------- 举报 ---------------- */
 async function doReport() {
   if (!requireLogin() || !task.value) return
+  const targetRole = isPublisher.value ? 'CLAIMANT' : 'PUBLISHER'
+  if (isPublisher.value && !task.value.takerId) {
+    ElMessage.warning('该任务还没有接单人，无法举报接单人')
+    return
+  }
   try {
-    const { value } = await ElMessageBox.prompt('请说明举报原因', '举报任务', {
-      inputType: 'textarea',
-      inputValidator: (v) => (v && v.trim().length >= 5 ? true : '请至少填写 5 个字'),
-    })
-    await taskApi.reportTask(task.value.id, { type: 'OTHER', reason: value })
+    const { value } = await ElMessageBox.prompt(
+      isPublisher.value ? '请说明举报接单人的原因' : '请说明举报原因',
+      isPublisher.value ? '举报接单人' : '举报任务',
+      {
+        inputType: 'textarea',
+        inputValidator: (v) => (v && v.trim().length >= 5 ? true : '请至少填写 5 个字'),
+      },
+    )
+    await taskApi.reportTask(task.value.id, { type: 'OTHER', targetRole, reason: value })
     ElMessage.success('举报已提交，我们会尽快处理')
   } catch {
     /* 取消操作 */
@@ -543,7 +552,7 @@ onMounted(load)
           </template>
 
           <!-- 通用：举报 -->
-          <el-button v-if="userStore.isLogin && !isPublisher" text type="danger" @click="doReport">
+          <el-button v-if="userStore.isLogin" text type="danger" @click="doReport">
             举报
           </el-button>
         </div>

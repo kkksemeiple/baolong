@@ -60,11 +60,20 @@ public interface RecommendMapper {
             """)
     double avgReward(@Param("userId") Long userId);
 
-    /** 历史行为总次数，用于判断是否冷启动 */
-    @Select("SELECT COUNT(*) FROM task_claim WHERE claimer_id = #{userId}")
+    /** 历史行为总次数（接单 + 收藏），用于判断是否冷启动 */
+    @Select("""
+            SELECT (SELECT COUNT(*) FROM task_claim WHERE claimer_id = #{userId})
+                 + (SELECT COUNT(*) FROM favorite
+                     WHERE user_id = #{userId} AND target_type = 'TASK')
+            """)
     int historyCount(@Param("userId") Long userId);
 
     /** 发布人已结算的任务数，作为 done 因子的分子 */
     @Select("SELECT COUNT(*) FROM task WHERE publisher_id = #{userId} AND status = 'SETTLED'")
     int publisherDone(@Param("userId") Long userId);
+
+    /** 发布人已终结的任务数（已结算+已取消+已过期），作为 done 因子的分母 */
+    @Select("SELECT COUNT(*) FROM task WHERE publisher_id = #{userId} "
+            + "AND status IN ('SETTLED','CANCELLED','EXPIRED')")
+    int publisherFinished(@Param("userId") Long userId);
 }

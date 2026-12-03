@@ -62,7 +62,7 @@ public class InteractionController {
     public Result<Void> reportTask(@PathVariable Long id,
                                    @RequestBody InteractionDto.ReportReq req) {
         interactionService.reportTask(id, AuthContext.requireUserId(),
-                req.type(), req.reason(), req.evidence());
+                req.type(), req.targetRole(), req.reason(), req.evidence());
         return Result.ok(null);
     }
 

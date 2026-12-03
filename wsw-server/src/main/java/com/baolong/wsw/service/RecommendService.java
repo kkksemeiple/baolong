@@ -4,7 +4,9 @@ import com.baolong.wsw.algorithm.DiversityReranker;
 import com.baolong.wsw.algorithm.TaskScorer;
 import com.baolong.wsw.dto.TaskDto;
 import com.baolong.wsw.entity.Task;
+import com.baolong.wsw.entity.User;
 import com.baolong.wsw.mapper.RecommendMapper;
+import com.baolong.wsw.mapper.UserMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,6 +40,7 @@ public class RecommendService {
     private final RecommendMapper recommendMapper;
     private final TaskService taskService;
     private final CreditService creditService;
+    private final UserMapper userMapper;
 
     /**
      * 推荐任务列表。
@@ -51,11 +54,17 @@ public class RecommendService {
         if (pool.isEmpty()) {
             return List.of();
         }
-        TaskScorer.BehaviorProfile profile = profileOf(userId);
+        // 个性化开关关闭时退化为冷启动（不读历史画像），排序仍可用
+        boolean personalize = true;
+        if (userId != null) {
+            User self = userMapper.selectById(userId);
+            personalize = self == null || Boolean.TRUE.equals(self.getRecommendEnabled());
+        }
+        TaskScorer.BehaviorProfile profile = personalize ? profileOf(userId) : null;
         LocalDateTime now = LocalDateTime.now();
 
         Map<Long, Double> creditCache = new HashMap<>();
-        Map<Long, Integer> doneCache = new HashMap<>();
+        Map<Long, Double> doneRateCache = new HashMap<>();
         List<Scored> scored = new ArrayList<>(pool.size());
 
         for (Task task : pool) {
@@ -69,14 +78,18 @@ public class RecommendService {
             }
             Long publisherId = task.getPublisherId();
             double credit = creditCache.computeIfAbsent(publisherId, creditService::scoreOf);
-            int done = doneCache.computeIfAbsent(publisherId, recommendMapper::publisherDone);
+            double doneRate = doneRateCache.computeIfAbsent(publisherId, pid -> {
+                int doneCount = recommendMapper.publisherDone(pid);
+                int finished = recommendMapper.publisherFinished(pid);
+                return finished > 0 ? Math.min(1.0, doneCount / (double) finished) : 0.0;
+            });
             TaskScorer.Features features = new TaskScorer.Features(
                     task.getType(),
                     task.getReward() == null ? 0L : task.getReward(),
                     credit,
                     task.getCreatedAt(),
                     task.getDeadline(),
-                    done);
+                    doneRate);
             scored.add(new Scored(task, TaskScorer.total(features, profile, now)));
         }
 

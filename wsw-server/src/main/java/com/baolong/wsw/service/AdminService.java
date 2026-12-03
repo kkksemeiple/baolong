@@ -78,6 +78,7 @@ public class AdminService {
     private final CreditService creditService;
     private final ConfigService configService;
     private final NotificationService notificationService;
+    private final org.springframework.transaction.support.TransactionTemplate transactionTemplate;
 
     // ------------------------------------------------------------------ 概览
 
@@ -189,7 +190,7 @@ public class AdminService {
         if (status != null && !status.isBlank()) {
             wrapper.eq(User::getStatus, status.toUpperCase());
         }
-        Page<User> p = userMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<User> p = userMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
         List<AdminDto.AdminUserVO> list = new ArrayList<>(p.getRecords().size());
         for (User user : p.getRecords()) {
             UserCredit credit = userCreditMapper.selectById(user.getId());
@@ -258,6 +259,13 @@ public class AdminService {
         user.setStatus(UserStatus.BANNED.name());
         user.setNickname("已注销用户");
         user.setPhone(null);
+        // 一并清除实名相关 PII（学生证照片 / 姓名 / 学号 / 驳回原因），否则既残留隐私、
+        // 又因学号仍在且状态 BANNED 导致该学号永久无法再注册
+        user.setRealName(null);
+        user.setStudentNo(null);
+        user.setCertImage(null);
+        user.setCertRejectReason(null);
+        user.setAuthStatus(AuthStatus.NONE.name());
         user.setUpdatedAt(LocalDateTime.now());
         userMapper.updateById(user);
         opLog(adminId, "DELETE_USER", "user:" + userId, "注销用户 " + user.getUsername());
@@ -293,7 +301,7 @@ public class AdminService {
         if (status != null && !status.isBlank()) {
             wrapper.eq(AuditItem::getStatus, status.toUpperCase());
         }
-        Page<AuditItem> p = auditItemMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<AuditItem> p = auditItemMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
         List<AdminDto.AuditVO> list = new ArrayList<>(p.getRecords().size());
         for (AuditItem item : p.getRecords()) {
             list.add(new AdminDto.AuditVO(item.getId(), item.getTargetType(), item.getTargetId(),
@@ -343,7 +351,7 @@ public class AdminService {
             }
             wrapper.eq(Report::getStatus, normalized);
         }
-        Page<Report> p = reportMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Report> p = reportMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
         List<AdminDto.ReportVO> list = new ArrayList<>(p.getRecords().size());
         for (Report report : p.getRecords()) {
             list.add(new AdminDto.ReportVO(report.getId(), report.getType(), report.getTaskId(),
@@ -377,7 +385,10 @@ public class AdminService {
                 ? (pass ? "举报成立" : "举报不成立") : result;
 
         if (pass) {
-            if (report.getTaskId() != null) {
+            // 举报对象是接单人时，问题出在执行方而非任务本身，不能把发布者的任务下架
+            boolean reportAgainstClaimant = report.getTaskId() != null
+                    && "CLAIMANT".equals(report.getTargetRole());
+            if (report.getTaskId() != null && !reportAgainstClaimant) {
                 Task target = taskMapper.selectById(report.getTaskId());
                 // 任务已经结算/取消/过期时不能再下架，否则这里会抛异常把整笔处理回滚，
                 // 举报永远停在 PENDING、管理员永远结不了案。这类举报只需要记录处理结果。
@@ -449,7 +460,7 @@ public class AdminService {
         if (status != null && !status.isBlank()) {
             wrapper.eq(Dispute::getStatus, status.toUpperCase());
         }
-        Page<Dispute> p = disputeMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Dispute> p = disputeMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
         List<AdminDto.DisputeVO> list = new ArrayList<>(p.getRecords().size());
         for (Dispute dispute : p.getRecords()) {
             Task task = taskMapper.selectById(dispute.getTaskId());
@@ -589,7 +600,7 @@ public class AdminService {
         if (status != null && !status.isBlank()) {
             wrapper.eq(Task::getStatus, com.baolong.wsw.dto.TaskWire.fromWire(status));
         }
-        Page<Task> p = taskMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<Task> p = taskMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
         List<AdminDto.AdminTaskVO> list = new ArrayList<>(p.getRecords().size());
         for (Task task : p.getRecords()) {
             list.add(new AdminDto.AdminTaskVO(task.getId(), task.getTitle(), task.getType(),
@@ -807,12 +818,18 @@ public class AdminService {
         };
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    /**
+     * 批量发币。
+     * <p>每个用户单独一个事务：单个失败只回滚该用户，不影响整批。
+     * 不能依赖 {@code issueCoins} 的 @Transactional —— 同类自调用不会触发代理；
+     * 若整个批量方法包在一个事务里，任一用户抛数据库异常会把事务标成 rollback-only，
+     * catch 也救不回，最终整批提交失败、前面成功的也一起回滚。
+     */
     public int issueCoinsBatch(Long adminId, List<Long> userIds, long amount, String remark) {
         int success = 0;
         for (Long userId : userIds) {
             try {
-                issueCoins(adminId, userId, amount, remark);
+                transactionTemplate.executeWithoutResult(status -> issueCoins(adminId, userId, amount, remark));
                 success++;
             } catch (Exception e) {
                 log.warn("批量发币跳过 user={}: {}", userId, e.getMessage());
@@ -890,7 +907,7 @@ public class AdminService {
                 wrapper.like(WalletTransaction::getBizTitle, kw);
             }
         }
-        Page<WalletTransaction> p = walletTransactionMapper.selectPage(new Page<>(page, size), wrapper);
+        Page<WalletTransaction> p = walletTransactionMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))), wrapper);
 
         // 批量取用户，避免逐条查（N+1）
         List<Long> userIds = p.getRecords().stream()
@@ -1003,7 +1020,7 @@ public class AdminService {
     }
 
     public PageResult<AdminDto.OpLogVO> logs(int page, int size) {
-        Page<AdminOpLog> p = adminOpLogMapper.selectPage(new Page<>(page, size),
+        Page<AdminOpLog> p = adminOpLogMapper.selectPage(new Page<>(Math.max(1, page), Math.max(1, Math.min(size, 50))),
                 Wrappers.<AdminOpLog>lambdaQuery().orderByDesc(AdminOpLog::getId));
         List<AdminDto.OpLogVO> list = new ArrayList<>(p.getRecords().size());
         for (AdminOpLog item : p.getRecords()) {
@@ -1062,7 +1079,14 @@ public class AdminService {
         }
         if (report.getTaskId() != null) {
             Task task = taskMapper.selectById(report.getTaskId());
-            return task == null ? null : task.getPublisherId();
+            if (task == null) {
+                return null;
+            }
+            // 举报对象为接单人时罚接单人，否则按任务违规罚发布者
+            if ("CLAIMANT".equals(report.getTargetRole())) {
+                return task.getClaimantId();
+            }
+            return task.getPublisherId();
         }
         return null;
     }
@@ -1075,11 +1099,6 @@ public class AdminService {
     private static boolean holdsFrozen(String status) {
         TaskStatus value = TaskStatus.of(status);
         return value != null && value.holdsFrozenMoney();
-    }
-
-    private long countUserStatus(UserStatus status) {
-        return userMapper.selectCount(
-                Wrappers.<User>lambdaQuery().eq(User::getStatus, status.name()));
     }
 
     private long countTaskStatus(TaskStatus status) {
