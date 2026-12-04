@@ -268,6 +268,8 @@ onMounted(async () => {
 
 .user-name {
   font-size: 14px;
+  line-height: 20px;
+  padding-bottom: 1px;
   color: #303133;
   max-width: 80px;
   overflow: hidden;
