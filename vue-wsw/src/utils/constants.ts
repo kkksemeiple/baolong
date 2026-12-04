@@ -56,6 +56,7 @@ export const USER_STATUS_META: Record<UserStatus, { label: string; type: TagType
   [UserStatus.NORMAL]: { label: '正常', type: 'success' },
   [UserStatus.LIMITED]: { label: '受限', type: 'warning' },
   [UserStatus.BANNED]: { label: '封禁', type: 'danger' },
+  [UserStatus.DELETED]: { label: '已注销', type: 'info' },
 }
 
 /** 实名认证状态 */

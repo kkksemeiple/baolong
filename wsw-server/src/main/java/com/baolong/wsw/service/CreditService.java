@@ -127,8 +127,9 @@ public class CreditService {
         if (user == null) {
             return;
         }
-        // 封禁是管理员行为，不因分数变化自动解除
-        if (UserStatus.BANNED.name().equals(user.getStatus())) {
+        // 封禁/注销是管理员行为，不因分数变化自动解除或复活
+        if (UserStatus.BANNED.name().equals(user.getStatus())
+                || UserStatus.DELETED.name().equals(user.getStatus())) {
             return;
         }
         String want = level.canAccept() ? UserStatus.NORMAL.name() : UserStatus.LIMITED.name();

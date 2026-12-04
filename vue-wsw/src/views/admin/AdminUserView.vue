@@ -16,10 +16,13 @@ const loading = ref(false)
 const keyword = ref('')
 const statusFilter = ref<UserStatus | ''>('')
 
-const statusOptions = Object.entries(USER_STATUS_META).map(([value, meta]) => ({
-  value,
-  label: meta.label,
-}))
+const statusOptions = Object.entries(USER_STATUS_META)
+  // 已注销账号不再出现在列表里，筛选条件也不提供这一项
+  .filter(([value]) => value !== 'DELETED')
+  .map(([value, meta]) => ({
+    value,
+    label: meta.label,
+  }))
 
 async function load() {
   loading.value = true
@@ -30,7 +33,8 @@ async function load() {
       page: 1,
       size: 20,
     })
-    list.value = res.list
+    // 后端已按 DELETED 过滤；前端再兜一层，防止旧后端/缓存把已注销账号带出来
+    list.value = res.list.filter((u) => u.status !== 'DELETED')
   } finally {
     loading.value = false
   }

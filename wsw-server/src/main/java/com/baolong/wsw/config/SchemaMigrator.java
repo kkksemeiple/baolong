@@ -61,6 +61,15 @@ public class SchemaMigrator implements ApplicationRunner {
                         VALUES (?, ?, ?)
                         """, row[0], row[1], row[2]);
             }
+            // 旧版“注销”把账号置为 BANNED + nickname=已注销用户 + phone=DEL...；
+            // 新版拆出独立的 DELETED 状态并从用户管理列表过滤，启动时把历史数据迁过去。
+            int migrated = jdbcTemplate.update("""
+                    UPDATE `user` SET status = 'DELETED'
+                     WHERE status = 'BANNED' AND phone LIKE 'DEL%'
+                    """);
+            if (migrated > 0) {
+                log.info("迁移：{} 个历史注销账号从 BANNED 改为 DELETED", migrated);
+            }
         } catch (Exception e) {
             throw new IllegalStateException(
                     "数据库结构自检失败，请手工执行 sql/03-violation-debt.sql 后重启", e);

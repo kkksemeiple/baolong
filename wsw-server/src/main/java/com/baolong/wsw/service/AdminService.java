@@ -85,7 +85,8 @@ public class AdminService {
     // ------------------------------------------------------------------ 概览
 
     public AdminDto.OverviewVO overview() {
-        long userCount = userMapper.selectCount(null);
+        long userCount = userMapper.selectCount(
+                Wrappers.<User>lambdaQuery().ne(User::getStatus, UserStatus.DELETED.name()));
         long taskCount = taskMapper.selectCount(null);
         long postCount = postMapper.selectCount(null);
 
@@ -183,7 +184,9 @@ public class AdminService {
     // ------------------------------------------------------------------ 用户
 
     public PageResult<AdminDto.AdminUserVO> users(String keyword, String status, int page, int size) {
-        LambdaQueryWrapper<User> wrapper = Wrappers.<User>lambdaQuery().orderByDesc(User::getId);
+        LambdaQueryWrapper<User> wrapper = Wrappers.<User>lambdaQuery()
+                .ne(User::getStatus, UserStatus.DELETED.name())
+                .orderByDesc(User::getId);
         if (keyword != null && !keyword.isBlank()) {
             wrapper.and(w -> w.like(User::getUsername, keyword)
                     .or().like(User::getNickname, keyword)
@@ -256,7 +259,8 @@ public class AdminService {
     public void deleteUser(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
         assertCanManageUser(adminId, user, "删除");
-        // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用。
+        // 软删除：置为 DELETED 并清掉可识别信息，保留行与外键引用；
+        // 用户管理列表与统计口径会过滤 DELETED，所以删除后该用户直接“消失”。
         // 这里必须用显式 UpdateWrapper 写 null：全局 update-strategy=not_null 会让
         // updateById(entity) 直接跳过 setXxx(null)，导致手机号/姓名/学号/照片清不掉。
         // phone / intro 是 NOT NULL 列，不能直接写 null：phone 用唯一占位串释放原号码，
@@ -264,7 +268,7 @@ public class AdminService {
         String deletedPhone = "DEL" + Long.toHexString(userId);
         int rows = userMapper.update(null, Wrappers.<User>lambdaUpdate()
                 .eq(User::getId, userId)
-                .set(User::getStatus, UserStatus.BANNED.name())
+                .set(User::getStatus, UserStatus.DELETED.name())
                 .set(User::getRole, UserRole.USER.name())
                 .set(User::getNickname, "已注销用户")
                 .set(User::getPhone, deletedPhone)
@@ -1182,8 +1186,8 @@ public class AdminService {
 
     private User requireUser(Long userId) {
         User user = userMapper.selectById(userId);
-        if (user == null) {
-            throw BizException.notFound("用户不存在");
+        if (user == null || UserStatus.DELETED.name().equals(user.getStatus())) {
+            throw BizException.notFound("用户不存在或已注销");
         }
         return user;
     }

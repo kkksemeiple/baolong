@@ -10,5 +10,7 @@ public enum UserStatus {
     /** 受限：信用分过低，只能接小额单 */
     LIMITED,
     /** 封禁 */
-    BANNED
+    BANNED,
+    /** 已注销：软删除，保留行与外键，不能登录，用户管理列表不再展示 */
+    DELETED
 }

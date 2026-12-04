@@ -87,6 +87,7 @@ export const UserStatus = {
   NORMAL: 'NORMAL', // 正常
   LIMITED: 'LIMITED', // 受限（信用分过低）
   BANNED: 'BANNED', // 封禁
+  DELETED: 'DELETED', // 已注销（软删除，不在用户管理列表展示）
 } as const
 export type UserStatus = (typeof UserStatus)[keyof typeof UserStatus]
 

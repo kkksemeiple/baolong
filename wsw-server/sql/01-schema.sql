@@ -28,7 +28,7 @@ CREATE TABLE `user`
     `avatar`            VARCHAR(255)             DEFAULT NULL COMMENT '头像地址',
     `phone`             VARCHAR(20)     NOT NULL COMMENT '手机号',
     `role`              VARCHAR(16)     NOT NULL DEFAULT 'USER' COMMENT 'USER/ADMIN/SADMIN',
-    `status`            VARCHAR(16)     NOT NULL DEFAULT 'NORMAL' COMMENT 'NORMAL/LIMITED/BANNED',
+    `status`            VARCHAR(16)     NOT NULL DEFAULT 'NORMAL' COMMENT 'NORMAL/LIMITED/BANNED/DELETED',
     `auth_status`       VARCHAR(16)     NOT NULL DEFAULT 'NONE' COMMENT 'NONE/PENDING/APPROVED/REJECTED',
     `student_no`        VARCHAR(32)              DEFAULT NULL COMMENT '学号',
     `real_name`         VARCHAR(32)              DEFAULT NULL COMMENT '真实姓名',

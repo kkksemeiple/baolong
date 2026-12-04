@@ -177,6 +177,10 @@ public class AuthService {
             writeLoginLog(user.getId(), false, ip, userAgent, "账号已被封禁");
             throw BizException.forbidden("您的账号已被封禁，不能登录，请等待管理员解封");
         }
+        if (UserStatus.DELETED.name().equals(user.getStatus())) {
+            writeLoginLog(user.getId(), false, ip, userAgent, "账号已注销");
+            throw BizException.forbidden("该账号已注销，无法登录");
+        }
         clearFailures(throttleKey);
 
         user.setLastActiveAt(LocalDateTime.now());

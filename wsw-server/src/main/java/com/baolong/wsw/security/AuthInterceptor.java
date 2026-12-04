@@ -88,6 +88,9 @@ public class AuthInterceptor implements HandlerInterceptor {
             if (UserStatus.BANNED.name().equals(account.getStatus())) {
                 return reject(response, 401, 40101, "您的账号已被封禁，请等待管理员解封");
             }
+            if (UserStatus.DELETED.name().equals(account.getStatus())) {
+                return reject(response, 401, 40101, "该账号已注销，请重新登录");
+            }
             // 注意：LIMITED（信誉不足限制接单）是正常可用账号，不能拦。
             dbRole = account.getRole();
             // 密码指纹比对：改过密码的旧 token 必须立刻失效。
