@@ -241,6 +241,9 @@ public class AdminService {
     @Transactional(rollbackFor = Exception.class)
     public void unban(Long adminId, Long userId) {
         User user = requireUser(userId);
+        // 与封禁/删除保持同一套管理员操作边界：普通管理员不能解封同级管理员，
+        // 任何人都不能解封超级管理员或被 SADMIN 之外的人随意推翻处罚。
+        assertCanManageUser(adminId, user, "解封");
         user.setStatus(UserStatus.NORMAL.name());
         userMapper.updateById(user);
         opLog(adminId, "UNBAN_USER", "user:" + userId, "解封用户 " + user.getUsername());
@@ -251,19 +254,26 @@ public class AdminService {
     public void deleteUser(Long adminId, Long userId) {
         User user = requireUser(userId);
         assertCanManageUser(adminId, user, "删除");
-        // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用
-        user.setStatus(UserStatus.BANNED.name());
-        user.setNickname("已注销用户");
-        user.setPhone(null);
-        // 一并清除实名相关 PII（学生证照片 / 姓名 / 学号 / 驳回原因），否则既残留隐私、
-        // 又因学号仍在且状态 BANNED 导致该学号永久无法再注册
-        user.setRealName(null);
-        user.setStudentNo(null);
-        user.setCertImage(null);
-        user.setCertRejectReason(null);
-        user.setAuthStatus(AuthStatus.NONE.name());
-        user.setUpdatedAt(LocalDateTime.now());
-        userMapper.updateById(user);
+        // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用。
+        // 这里必须用显式 UpdateWrapper 写 null：全局 update-strategy=not_null 会让
+        // updateById(entity) 直接跳过 setXxx(null)，导致手机号/姓名/学号/照片清不掉。
+        int rows = userMapper.update(null, Wrappers.<User>lambdaUpdate()
+                .eq(User::getId, userId)
+                .set(User::getStatus, UserStatus.BANNED.name())
+                .set(User::getNickname, "已注销用户")
+                .set(User::getPhone, null)
+                .set(User::getRealName, null)
+                .set(User::getStudentNo, null)
+                .set(User::getCertImage, null)
+                .set(User::getCertRejectReason, null)
+                .set(User::getAuthStatus, AuthStatus.NONE.name())
+                .set(User::getAvatar, null)
+                .set(User::getIntro, null)
+                .set(User::getTags, null)
+                .set(User::getUpdatedAt, LocalDateTime.now()));
+        if (rows == 0) {
+            throw BizException.notFound("用户不存在");
+        }
         opLog(adminId, "DELETE_USER", "user:" + userId, "注销用户 " + user.getUsername());
     }
 
