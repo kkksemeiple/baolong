@@ -25,6 +25,43 @@ const maxValue = computed(() => {
   return Math.max(...trend.value.map((t) => Math.max(t.published, t.claimed))) || 1
 })
 
+/** 纵轴取整到 4 的倍数，保证 0/25/50/75/100% 刻度都是整数 */
+const yMax = computed(() => Math.max(4, Math.ceil(maxValue.value / 4) * 4))
+
+/** 纵轴刻度：上到下依次为 100%、75%、50%、25%、0 */
+const yTicks = computed(() =>
+  [1, 0.75, 0.5, 0.25, 0].map((ratio) => ({
+    value: Math.round(yMax.value * ratio),
+    bottom: ratio * 100,
+  })),
+)
+
+function barHeight(value: number): string {
+  return `${Math.min(100, (value / yMax.value) * 100)}%`
+}
+
+/** 横轴只标 6 个日期，避免 30 个标签挤在一起 */
+const xTicks = computed(() => {
+  const n = trend.value.length
+  if (!n) return []
+  const picks = n <= 6 ? [...Array(n).keys()] : [0, 5, 10, 15, 20, 25, n - 1]
+  return [...new Set(picks)].map((i) => {
+    const percent = n === 1 ? 0 : (i / (n - 1)) * 100
+    return {
+      key: trend.value[i].date,
+      label: trend.value[i].date.slice(5),
+      style: {
+        left: `${percent}%`,
+        transform: i === 0 ? 'none' : i === n - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
+      },
+    }
+  })
+})
+
+function barTitle(point: TrendPoint): string {
+  return `${point.date}　发布 ${point.published} / 接单 ${point.claimed}`
+}
+
 async function load() {
   loading.value = true
   try {
@@ -60,7 +97,15 @@ onMounted(load)
         <div class="stat-value">{{ overview.finishRate }}%</div>
       </el-card>
       <el-card shadow="never" class="stat-card">
-        <div class="stat-label">纠纷率</div>
+        <div class="stat-label">
+          当前纠纷中
+          <el-tooltip
+            content="当前处于争议处理中（DISPUTED）的任务数 ÷ 全部任务数；历史已裁决纠纷不计入，所以发生过纠纷后这里也可能显示 0%。"
+            placement="top"
+          >
+            <el-icon class="info-icon"><InfoFilled /></el-icon>
+          </el-tooltip>
+        </div>
         <div class="stat-value" :class="{ danger: overview.disputeRate > 5 }">
           {{ overview.disputeRate }}%
         </div>
@@ -134,16 +179,39 @@ onMounted(load)
         </div>
       </template>
 
-      <div class="chart">
-        <div v-for="point in trend" :key="point.date" class="bar-group" :title="point.date">
-          <div class="bar published" :style="{ height: `${(point.published / maxValue) * 100}%` }" />
-          <div class="bar claimed" :style="{ height: `${(point.claimed / maxValue) * 100}%` }" />
+      <div class="chart-wrap">
+        <!-- 纵轴刻度 -->
+        <div class="y-axis">
+          <span v-for="tick in yTicks" :key="tick.bottom" class="y-label">{{ tick.value }}</span>
+        </div>
+
+        <!-- 绘图区：网格线 + 柱子 -->
+        <div class="plot">
+          <div class="grid" aria-hidden="true">
+            <i
+              v-for="tick in yTicks"
+              :key="tick.bottom"
+              class="grid-line"
+              :style="{ bottom: `${tick.bottom}%` }"
+            />
+          </div>
+          <div class="chart">
+            <div
+              v-for="point in trend"
+              :key="point.date"
+              class="bar-group"
+              :title="barTitle(point)"
+            >
+              <div class="bar published" :style="{ height: barHeight(point.published) }" />
+              <div class="bar claimed" :style="{ height: barHeight(point.claimed) }" />
+            </div>
+          </div>
         </div>
       </div>
 
+      <!-- 横轴日期 -->
       <div class="axis">
-        <span>{{ trend[0]?.date }}</span>
-        <span>{{ trend[trend.length - 1]?.date }}</span>
+        <span v-for="tick in xTicks" :key="tick.key" :style="tick.style">{{ tick.label }}</span>
       </div>
     </el-card>
   </div>
@@ -239,12 +307,49 @@ onMounted(load)
   background: #67c23a;
 }
 
+.chart-wrap {
+  display: flex;
+  gap: 8px;
+  padding-top: 10px;
+}
+
+.y-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 28px;
+  height: 180px;
+  font-size: 12px;
+  color: #909399;
+  text-align: right;
+  line-height: 1;
+}
+
+.plot {
+  position: relative;
+  flex: 1;
+  height: 180px;
+}
+
+.grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.grid-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #ebeef5;
+}
+
 .chart {
+  position: absolute;
+  inset: 0;
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 180px;
-  padding-top: 10px;
 }
 
 .bar-group {
@@ -253,11 +358,12 @@ onMounted(load)
   align-items: flex-end;
   gap: 1px;
   height: 100%;
+  cursor: default;
 }
 
 .bar {
   flex: 1;
-  min-height: 2px;
+  min-height: 0;
   border-radius: 1px 1px 0 0;
   transition: height 0.3s;
 }
@@ -271,11 +377,25 @@ onMounted(load)
 }
 
 .axis {
-  display: flex;
-  justify-content: space-between;
+  position: relative;
+  height: 18px;
   margin-top: 8px;
+  margin-left: 36px;
   font-size: 12px;
-  color: #c0c4cc;
+  color: #909399;
+}
+
+.axis span {
+  position: absolute;
+  top: 0;
+  white-space: nowrap;
+}
+
+.info-icon {
+  margin-left: 2px;
+  vertical-align: -2px;
+  color: #909399;
+  cursor: help;
 }
 
 .mt-16 {
