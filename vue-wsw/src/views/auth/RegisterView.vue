@@ -59,8 +59,8 @@ const rules: FormRules = {
   username: [
     { required: true, message: '请输入账号', trigger: 'blur' },
     {
-      pattern: /^[a-zA-Z0-9]{3,20}$/,
-      message: '账号为 3-20 位字母或数字',
+      pattern: /^[a-zA-Z0-9_]{4,20}$/,
+      message: '账号为 4-20 位字母、数字或下划线',
       trigger: 'blur',
     },
   ],
@@ -169,7 +169,7 @@ async function handleRegister() {
           @submit.prevent
         >
           <el-form-item label="账号" prop="username">
-            <el-input v-model="form.username" placeholder="3-20 位字母或数字" clearable />
+            <el-input v-model="form.username" placeholder="4-20 位字母、数字或下划线" clearable />
           </el-form-item>
 
           <el-form-item label="昵称（可选）" prop="nickname">
