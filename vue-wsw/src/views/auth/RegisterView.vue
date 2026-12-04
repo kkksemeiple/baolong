@@ -15,7 +15,6 @@ import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 import DinoLogo from '@/components/brand/DinoLogo.vue'
-import DinoPeek from '@/components/brand/DinoPeek.vue'
 import titleLogo from '@/assets/brand/title-logo.webp'
 import { useAppStore } from '@/stores/app'
 import { useUserStore } from '@/stores/user'
@@ -143,10 +142,6 @@ async function handleRegister() {
       </div>
 
       <div class="brand-bottom">
-        <div class="dino-stage">
-          <DinoPeek />
-        </div>
-
         <ul class="brand-points">
           <li>发一条委托，找同校的人帮忙</li>
           <li>全流程留痕，纠纷可仲裁</li>
@@ -299,21 +294,15 @@ async function handleRegister() {
     var(--wsw-deeper);
 }
 
-.dino-stage {
-  position: relative;
-  flex: 0 0 44%;
-  min-width: 0;
-}
-
 .brand-points {
   flex: 1;
   align-self: center;
   margin: 0;
-  padding: 0 20px 16px 8px;
+  padding: 0 24px 16px 56px;
   list-style: none;
   font-size: 16px;
   line-height: 1.7;
-  transform: translate(12px, 10px);
+  transform: translateY(10px);
 }
 
 .brand-points li {
