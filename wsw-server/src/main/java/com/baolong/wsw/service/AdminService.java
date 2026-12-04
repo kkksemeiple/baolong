@@ -76,6 +76,7 @@ public class AdminService {
     private final com.baolong.wsw.mapper.WalletTransactionMapper walletTransactionMapper;
     private final com.baolong.wsw.mapper.LoginLogMapper loginLogMapper;
     private final WalletService walletService;
+    private final WalletReconcileService walletReconcileService;
     private final CreditService creditService;
     private final ConfigService configService;
     private final NotificationService notificationService;
@@ -996,6 +997,21 @@ public class AdminService {
         result.put("frozen", account.getFrozen());
         result.put("debt", account.getDebt());
         result.put("balanced", walletService.checkInvariant(userId));
+        return result;
+    }
+
+    /** 冻结余额对账：列出「缓存 frozen」与「按任务应冻结」不一致的账户 */
+    public List<AdminDto.FrozenAuditVO> frozenAudit() {
+        return walletReconcileService.auditAll();
+    }
+
+    /** 冻结余额校准：userId 为空表示全站；返回校准后的结果 */
+    public List<AdminDto.FrozenAuditVO> reconcileFrozen(Long adminId, Long userId) {
+        List<AdminDto.FrozenAuditVO> result = walletReconcileService.reconcile(userId);
+        long changed = result.stream().filter(r -> r.delta() != 0).count();
+        opLog(adminId, "RECONCILE_FROZEN",
+                userId == null ? "wallet:all" : "wallet:user:" + userId,
+                "冻结对账校准，处理账户 " + changed + " 个");
         return result;
     }
 

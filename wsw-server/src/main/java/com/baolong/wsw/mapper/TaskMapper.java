@@ -4,6 +4,7 @@ import com.baolong.wsw.entity.Task;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 /**
@@ -15,6 +16,18 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface TaskMapper extends BaseMapper<Task> {
+
+    /**
+     * 对账用：某发布者当前「应该还冻结着」的任务报酬合计。
+     * <p>只统计仍可能占用冻结额的状态；终态任务不再占用。
+     */
+    @Select("""
+            SELECT COALESCE(SUM(reward), 0)
+              FROM task
+             WHERE publisher_id = #{publisherId}
+               AND status IN ('WAITING','IN_PROGRESS','TO_CONFIRM','COMPLETED','DISPUTED')
+            """)
+    long sumHoldingReward(@Param("publisherId") Long publisherId);
 
     /**
      * 抢单的最终闸门（对应设计文档 8.1 的核心 CAS）。

@@ -20,6 +20,20 @@ public interface WalletTransactionMapper extends BaseMapper<WalletTransaction> {
     @Select("SELECT COALESCE(SUM(amount), 0) FROM wallet_transaction WHERE account_id = #{accountId}")
     long sumAmount(@Param("accountId") Long accountId);
 
+    /**
+     * 某个任务当前实际还冻结在这个账户里的金额（按流水反推）。
+     * <p>取消/过期/改价时用它，而不是直接用 {@code task.reward}；
+     * 历史数据里曾经出现「任务 12、只冻了 10」的情况，按 reward 退会多退。
+     */
+    @Select("""
+            SELECT COALESCE(-SUM(amount), 0)
+              FROM wallet_transaction
+             WHERE user_id = #{userId}
+               AND biz_id = #{taskId}
+               AND trans_type IN ('FREEZE','UNFREEZE')
+            """)
+    long heldForTask(@Param("userId") Long userId, @Param("taskId") Long taskId);
+
     /** 窗口内某类业务的流水合计，供统计与信誉计算使用 */
     @Select("""
             SELECT COALESCE(SUM(amount), 0)

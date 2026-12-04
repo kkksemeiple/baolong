@@ -113,8 +113,10 @@ public class TaskMaintenanceJob {
     }
 
     private void expireOne(Task task) {
-        walletService.unfreeze(task.getPublisherId(), task.getReward(), BizType.TASK,
-                task.getId(), "任务过期退回：" + task.getTitle(), "TASK_EXPIRE", task.getId());
+        walletService.unfreeze(task.getPublisherId(),
+                Math.max(0, walletService.heldForTask(task.getPublisherId(), task.getId())),
+                BizType.TASK, task.getId(), "任务过期退回：" + task.getTitle(),
+                "TASK_EXPIRE", task.getId());
         if (taskMapper.expire(task.getId()) == 0) {
             // 并发下可能已被别的线程处理，抛异常让事务回滚刚做的解冻
             throw new IllegalStateException("任务状态已变化，跳过过期处理: " + task.getId());
@@ -210,8 +212,10 @@ public class TaskMaintenanceJob {
             throw new IllegalStateException("任务状态已变化，跳过超时关闭: " + task.getId());
         }
         taskClaimMapper.cancel(task.getId(), reason, "CLAIMER");
-        walletService.unfreeze(task.getPublisherId(), task.getReward(), BizType.TASK,
-                task.getId(), "任务超时关闭退回：" + task.getTitle(), "TASK_TIMEOUT", task.getId());
+        walletService.unfreeze(task.getPublisherId(),
+                Math.max(0, walletService.heldForTask(task.getPublisherId(), task.getId())),
+                BizType.TASK, task.getId(), "任务超时关闭退回：" + task.getTitle(),
+                "TASK_TIMEOUT", task.getId());
         if (task.getPublisherId() != null) {
             creditService.refresh(task.getPublisherId());
         }

@@ -196,8 +196,8 @@ public class TaskService {
             // 因此改价用独立的 originType，并把乐观锁版本号拼进 originId，
             // 保证每次改价是不同的一对（解冻/冻结）流水，同时仍能追溯到任务。
             long adjustOrigin = taskId * 1_000_000L + (task.getVersion() == null ? 0L : task.getVersion());
-            walletService.unfreeze(userId, oldReward, BizType.TASK, taskId,
-                    task.getTitle(), "TASK_EDIT", adjustOrigin);
+            walletService.unfreeze(userId, Math.max(0, walletService.heldForTask(userId, taskId)),
+                    BizType.TASK, taskId, task.getTitle(), "TASK_EDIT", adjustOrigin);
             walletService.freeze(userId, req.reward(), BizType.TASK, taskId,
                     task.getTitle(), "TASK_EDIT", adjustOrigin);
             task.setReward(req.reward());
@@ -367,6 +367,11 @@ public class TaskService {
 
         Long claimant = task.getClaimantId();
         // 委托方：冻结额度释放（可用余额早已扣除，这里只是把 frozen 减掉）
+        long held = walletService.heldForTask(task.getPublisherId(), taskId);
+        if (held != task.getReward()) {
+            throw BizException.conflict("任务冻结金额与报酬不一致（冻结 " + held
+                    + "，报酬 " + task.getReward() + "），已阻止结算，请联系管理员对账");
+        }
         walletService.consumeFrozen(task.getPublisherId(), task.getReward());
         // 接单方：到账
         if (claimant != null) {
@@ -417,8 +422,8 @@ public class TaskService {
             throw BizException.of(ResultCode.TASK_STATUS_INVALID);
         }
         claimMapper.cancel(taskId, reason, BY_PUBLISHER);
-        walletService.unfreeze(userId, task.getReward(), BizType.TASK, taskId,
-                task.getTitle(), "TASK", taskId);
+        walletService.unfreeze(userId, Math.max(0, walletService.heldForTask(userId, taskId)),
+                BizType.TASK, taskId, task.getTitle(), "TASK", taskId);
 
         Long claimant = task.getClaimantId();
         if (claimant != null) {

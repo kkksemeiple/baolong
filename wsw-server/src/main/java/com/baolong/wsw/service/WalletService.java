@@ -213,6 +213,15 @@ public class WalletService {
                 "解冻退回 " + amount + " 屋币");
     }
 
+    /**
+     * 某任务当前实际还冻结在这个账户里的金额（按流水反推）。
+     * <p>取消/过期/改价用它，而不是直接拿 {@code task.reward}；
+     * 历史数据里出现过「任务 12、只冻了 10」，按 reward 退会多退。
+     */
+    public long heldForTask(Long userId, Long taskId) {
+        return txMapper.heldForTask(userId, taskId);
+    }
+
     /** 接单方收入：任务结算到账 */
     @Transactional(rollbackFor = Exception.class)
     public void income(Long userId, long amount, BizType bizType, Long bizId,

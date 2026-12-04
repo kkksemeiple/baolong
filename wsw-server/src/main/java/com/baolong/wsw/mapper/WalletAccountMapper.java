@@ -4,6 +4,7 @@ import com.baolong.wsw.entity.WalletAccount;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 /**
@@ -14,6 +15,10 @@ import org.apache.ibatis.annotations.Update;
  */
 @Mapper
 public interface WalletAccountMapper extends BaseMapper<WalletAccount> {
+
+    /** 按用户取钱包账户（对账/校准用） */
+    @Select("SELECT * FROM wallet_account WHERE user_id = #{userId} LIMIT 1")
+    WalletAccount selectByUserId(@Param("userId") Long userId);
 
     /** 可用 → 冻结（发布任务）。要求可用余额足够 */
     @Update("""

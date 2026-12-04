@@ -242,6 +242,20 @@ public class AdminController {
         return Result.ok(adminService.checkWallet(userId));
     }
 
+    /** 冻结余额对账：返回 frozen 缓存 vs 任务应冻结 的差异 */
+    @GetMapping("/wallet/frozen-audit")
+    public Result<List<AdminDto.FrozenAuditVO>> frozenAudit() {
+        return Result.ok(adminService.frozenAudit());
+    }
+
+    /** 冻结余额校准：不传 userId 则全站；返回校准后的结果 */
+    @PostMapping("/wallet/frozen-reconcile")
+    public Result<List<AdminDto.FrozenAuditVO>> frozenReconcile(
+            @RequestBody(required = false) AdminDto.FrozenReconcileReq req) {
+        Long userId = req == null ? null : req.userId();
+        return Result.ok(adminService.reconcileFrozen(AuthContext.requireUserId(), userId));
+    }
+
     // ------------------------------------------------------------------ 配置 / 日志
 
     @GetMapping("/config")

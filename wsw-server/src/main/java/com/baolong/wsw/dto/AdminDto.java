@@ -254,6 +254,20 @@ public final class AdminDto {
     ) {
     }
 
+    /** 冻结余额对账结果：actual 为钱包缓存值，expected 为按任务聚合应冻结值，delta=actual-expected */
+    public record FrozenAuditVO(
+            Long userId,
+            String username,
+            long actualFrozen,
+            long expectedFrozen,
+            long delta
+    ) {
+    }
+
+    /** 冻结对账校准入参：userId 为空表示全站 */
+    public record FrozenReconcileReq(Long userId) {
+    }
+
     /**
      * 后台「最近流水」列表项：让管理员点一条就能拿到流水 ID，
      * 不用再去 Navicat 里查 id 抄过来。
