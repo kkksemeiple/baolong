@@ -18,6 +18,7 @@ import com.baolong.wsw.entity.WalletTransaction;
 import com.baolong.wsw.enums.AuthStatus;
 import com.baolong.wsw.enums.TaskStatus;
 import com.baolong.wsw.enums.TransType;
+import com.baolong.wsw.enums.UserRole;
 import com.baolong.wsw.enums.UserStatus;
 import com.baolong.wsw.mapper.AdminOpLogMapper;
 import com.baolong.wsw.mapper.AuditItemMapper;
@@ -257,18 +258,22 @@ public class AdminService {
         // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用。
         // 这里必须用显式 UpdateWrapper 写 null：全局 update-strategy=not_null 会让
         // updateById(entity) 直接跳过 setXxx(null)，导致手机号/姓名/学号/照片清不掉。
+        // phone / intro 是 NOT NULL 列，不能直接写 null：phone 用唯一占位串释放原号码，
+        // intro 置空串；其余可空列才写 null。
+        String deletedPhone = "DEL" + Long.toHexString(userId);
         int rows = userMapper.update(null, Wrappers.<User>lambdaUpdate()
                 .eq(User::getId, userId)
                 .set(User::getStatus, UserStatus.BANNED.name())
+                .set(User::getRole, UserRole.USER.name())
                 .set(User::getNickname, "已注销用户")
-                .set(User::getPhone, null)
+                .set(User::getPhone, deletedPhone)
                 .set(User::getRealName, null)
                 .set(User::getStudentNo, null)
                 .set(User::getCertImage, null)
                 .set(User::getCertRejectReason, null)
                 .set(User::getAuthStatus, AuthStatus.NONE.name())
                 .set(User::getAvatar, null)
-                .set(User::getIntro, null)
+                .set(User::getIntro, "")
                 .set(User::getTags, null)
                 .set(User::getUpdatedAt, LocalDateTime.now()));
         if (rows == 0) {
