@@ -253,7 +253,7 @@ public class AdminService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public void deleteUser(Long adminId, Long userId) {
+    public void deleteUser(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
         assertCanManageUser(adminId, user, "删除");
         // 软删除：置为 BANNED 并清掉可识别信息，保留外键引用。
@@ -280,7 +280,9 @@ public class AdminService {
         if (rows == 0) {
             throw BizException.notFound("用户不存在");
         }
-        opLog(adminId, "DELETE_USER", "user:" + userId, "注销用户 " + user.getUsername());
+        String reasonText = reason == null || reason.isBlank()
+                ? "" : "，原因：" + (reason.length() > 180 ? reason.substring(0, 180) : reason);
+        opLog(adminId, "DELETE_USER", "user:" + userId, "注销用户 " + user.getUsername() + reasonText);
     }
 
     /** 实名认证审核 */

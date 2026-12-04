@@ -69,8 +69,9 @@ public class AdminController {
     }
 
     @DeleteMapping("/users/{id}")
-    public Result<Void> deleteUser(@PathVariable Long id) {
-        adminService.deleteUser(AuthContext.requireUserId(), id);
+    public Result<Void> deleteUser(@PathVariable Long id,
+                                   @RequestBody(required = false) AdminDto.DeleteUserReq req) {
+        adminService.deleteUser(AuthContext.requireUserId(), id, req == null ? null : req.reason());
         return Result.ok(null);
     }
 

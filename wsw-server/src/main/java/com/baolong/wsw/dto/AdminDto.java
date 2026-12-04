@@ -185,6 +185,10 @@ public final class AdminDto {
     public record BanReq(String reason) {
     }
 
+    /** 删除账号（注销）：前端会弹框要求填写原因 */
+    public record DeleteUserReq(String reason) {
+    }
+
     /** 实名认证审核 */
     /**
      * 实名认证审核入参。
