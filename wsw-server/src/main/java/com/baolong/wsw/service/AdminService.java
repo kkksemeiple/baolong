@@ -232,10 +232,50 @@ public class AdminService {
         return count == null ? 0 : count;
     }
 
+    /**
+     * 用户被封禁/注销前，收口其作为发布者的所有未结束任务：
+     * 下架并解冻报酬、关闭待处理争议、通知接单人不计违约。
+     * 与调用方共用同一事务，任何一步失败都会整体回滚。
+     */
+    private void closeOpenTasksForUser(Long userId, String cascadeReason) {
+        List<Task> openTasks = taskMapper.selectList(Wrappers.<Task>lambdaQuery()
+                .eq(Task::getPublisherId, userId)
+                .notIn(Task::getStatus, TaskStatus.SETTLED.name(), TaskStatus.CANCELLED.name(),
+                        TaskStatus.EXPIRED.name()));
+        for (Task task : openTasks) {
+            int rows = taskMapper.adminTakeDown(task.getId(), cascadeReason);
+            if (rows == 0) {
+                continue;
+            }
+            long held = Math.max(0, walletService.heldForTask(userId, task.getId()));
+            if (held > 0) {
+                walletService.unfreeze(userId, held, com.baolong.wsw.enums.BizType.ADMIN, task.getId(),
+                        "账号受限退回：" + task.getTitle(), "USER_RESTRICT", task.getId());
+            }
+            taskClaimMapper.cancel(task.getId(), cascadeReason, "PUBLISHER");
+            for (Dispute dispute : disputeMapper.selectList(Wrappers.<Dispute>lambdaQuery()
+                    .eq(Dispute::getTaskId, task.getId())
+                    .eq(Dispute::getStatus, "PENDING"))) {
+                dispute.setStatus("JUDGED");
+                dispute.setResult("INSUFFICIENT");
+                dispute.setRemark(cascadeReason);
+                dispute.setJudgedAt(LocalDateTime.now());
+                disputeMapper.updateById(dispute);
+            }
+            if (task.getClaimantId() != null) {
+                notificationService.pushTask(task.getClaimantId(), "任务已取消",
+                        "「" + task.getTitle() + "」因发布者账号被限制已取消，不计入你的违约记录", task.getId());
+                creditService.refresh(task.getClaimantId());
+            }
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void ban(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
         assertCanManageUser(adminId, user, "封禁");
+        // 封禁后账号无法登录，其发布中的任务若继续挂着，既无人处理也会一直占着冻结资金。
+        closeOpenTasksForUser(userId, "发布者账号被封禁，任务自动取消");
         user.setStatus(UserStatus.BANNED.name());
         userMapper.updateById(user);
         opLog(adminId, "BAN_USER", "user:" + userId,
@@ -259,6 +299,8 @@ public class AdminService {
     public void deleteUser(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
         assertCanManageUser(adminId, user, "删除");
+        // 注销后任务若仍留在大厅，会被推荐/列表继续展示，且报酬一直冻结在已注销账户里。
+        closeOpenTasksForUser(userId, "发布者账号注销，任务自动取消");
         // 软删除：置为 DELETED 并清掉可识别信息，保留行与外键引用；
         // 用户管理列表与统计口径会过滤 DELETED，所以删除后该用户直接“消失”。
         // 这里必须用显式 UpdateWrapper 写 null：全局 update-strategy=not_null 会让
