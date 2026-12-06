@@ -163,6 +163,20 @@ async function handleFavorite(task: Task) {
   }
 }
 
+/** 发布任务：必须已登录且通过实名认证 */
+function goPublish() {
+  if (!userStore.isLogin) {
+    ElMessage.warning('请先登录')
+    router.push({ name: 'login', query: { redirect: '/publish' } })
+    return
+  }
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发布任务前必须完成实名认证，先去「账号设置」提交认证')
+    return
+  }
+  router.push('/publish')
+}
+
 /** 接单 */
 async function handleClaim(task: Task) {
   if (!userStore.isLogin) {
@@ -223,7 +237,7 @@ watch(
           <span v-if="keyword" class="keyword">· 搜索「{{ keyword }}」</span>
         </p>
       </div>
-      <el-button type="primary" @click="router.push('/publish')">
+      <el-button type="primary" @click="goPublish">
         <el-icon class="mr-4"><Plus /></el-icon>
         发布任务
       </el-button>
@@ -311,7 +325,7 @@ watch(
         :text="keyword ? `没有找到包含「${keyword}」的任务` : '暂时没有待接取的委托'"
         description="换个关键词或筛选条件试试，也可以自己发一条"
         action-text="去发布任务"
-        @action="router.push('/publish')"
+        @action="goPublish"
       />
 
       <div v-if="hasMore" class="load-more">

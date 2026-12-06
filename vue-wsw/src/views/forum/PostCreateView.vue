@@ -9,8 +9,10 @@ import { useRouter } from 'vue-router'
 import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 import { forumApi } from '@/api'
+import { useUserStore } from '@/stores/user'
 
 const router = useRouter()
+const userStore = useUserStore()
 const formRef = ref<FormInstance>()
 const loading = ref(false)
 
@@ -35,6 +37,13 @@ const rules: FormRules = {
 
 async function handleSubmit() {
   if (!formRef.value) return
+
+  // 发帖前必须完成实名认证
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发帖前必须完成实名认证，先去「账号设置」提交认证')
+    return
+  }
+
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
 

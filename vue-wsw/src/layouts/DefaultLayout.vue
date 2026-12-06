@@ -35,6 +35,19 @@ function handleSearch() {
   router.push({ path: '/tasks', query: keyword.value ? { keyword: keyword.value } : {} })
 }
 
+/** 发布任务：必须已登录且通过实名认证 */
+function goPublish() {
+  if (!userStore.isLogin) {
+    router.push({ name: 'login', query: { redirect: '/publish' } })
+    return
+  }
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发布任务前必须完成实名认证，先去「账号设置」提交认证')
+    return
+  }
+  router.push('/publish')
+}
+
 /** 下拉菜单点击 */
 async function handleCommand(command: string) {
   if (command === 'logout') {
@@ -104,7 +117,7 @@ onMounted(async () => {
 
         <!-- 右侧操作区 -->
         <div class="actions">
-          <el-button type="primary" round @click="router.push('/publish')">
+          <el-button type="primary" round @click="goPublish">
             <el-icon class="mr-4"><Plus /></el-icon>
             发布任务
           </el-button>

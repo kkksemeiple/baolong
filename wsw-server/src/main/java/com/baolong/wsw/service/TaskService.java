@@ -96,6 +96,12 @@ public class TaskService {
         if (!creditService.canAccept(userId)) {
             throw BizException.of(ResultCode.CREDIT_LIMIT);
         }
+        // 发布人必须已通过实名认证
+        User publisher = userMapper.selectById(userId);
+        if (publisher == null
+                || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(publisher.getAuthStatus())) {
+            throw BizException.badRequest("发布任务前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
+        }
         // 欠款满 7 天仍未补齐的账户不能发布任务
         walletService.requireNotDebtOverdue(userId);
 

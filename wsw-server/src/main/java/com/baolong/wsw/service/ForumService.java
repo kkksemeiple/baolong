@@ -128,6 +128,12 @@ public class ForumService {
 
     @Transactional(rollbackFor = Exception.class)
     public ForumDto.PostVO create(Long userId, ForumDto.CreatePostReq req) {
+        // 发帖人必须已通过实名认证
+        User author = userMapper.selectById(userId);
+        if (author == null
+                || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(author.getAuthStatus())) {
+            throw BizException.badRequest("发帖前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
+        }
         // 欠款满 7 天仍未补齐的账户不能发帖
         walletService.requireNotDebtOverdue(userId);
         Post post = new Post();

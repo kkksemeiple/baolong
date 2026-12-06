@@ -16,10 +16,21 @@ import { taskApi } from '@/api'
 import type { Task, TaskStatus } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import StatusTag from '@/components/StatusTag.vue'
+import { useUserStore } from '@/stores/user'
 import { TASK_TYPE_META, needProof } from '@/utils/constants'
 import { formatCoin, formatDateTime, timeLeft } from '@/utils/format'
 
 const router = useRouter()
+const userStore = useUserStore()
+
+/** 发布任务：必须通过实名认证 */
+function goPublish() {
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发布任务前必须完成实名认证，先去「账号设置」提交认证')
+    return
+  }
+  router.push('/publish')
+}
 
 /** 当前页签 */
 const role = ref<'publisher' | 'taker'>('publisher')
@@ -190,7 +201,7 @@ onMounted(load)
   <div class="page-container">
     <div class="page-head">
       <h1 class="page-title">我的任务</h1>
-      <el-button type="primary" @click="router.push('/publish')">发布新任务</el-button>
+      <el-button type="primary" @click="goPublish">发布新任务</el-button>
     </div>
 
     <el-card shadow="never" class="tabs-card">
@@ -284,7 +295,7 @@ onMounted(load)
           v-else-if="!loading"
           :text="role === 'publisher' ? '你还没有发布过任务' : '你还没有接取过任务'"
           :action-text="role === 'publisher' ? '去发布' : '去大厅看看'"
-          @action="router.push(role === 'publisher' ? '/publish' : '/tasks')"
+          @action="role === 'publisher' ? goPublish() : router.push('/tasks')"
         />
       </div>
     </el-card>

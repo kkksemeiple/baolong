@@ -4,6 +4,7 @@
  */
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { ElMessage } from 'element-plus'
 
 import { forumApi } from '@/api'
 import type { Post } from '@/api/types'
@@ -46,6 +47,10 @@ function selectTag(tag: string) {
 function goCreate() {
   if (!userStore.isLogin) {
     router.push({ name: 'login', query: { redirect: '/forum/create' } })
+    return
+  }
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发帖前必须完成实名认证，先去「账号设置」提交认证')
     return
   }
   router.push('/forum/create')

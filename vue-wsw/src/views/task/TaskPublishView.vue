@@ -13,10 +13,12 @@ import { ElMessage, type FormInstance, type FormRules } from 'element-plus'
 
 import { taskApi, userApi } from '@/api'
 import type { TaskType, WalletAccount } from '@/api/types'
+import { useUserStore } from '@/stores/user'
 import { formatCoin } from '@/utils/format'
 import { TASK_TYPE_META } from '@/utils/constants'
 
 const router = useRouter()
+const userStore = useUserStore()
 
 const formRef = ref<FormInstance>()
 const loading = ref(false)
@@ -93,6 +95,12 @@ async function loadWallet() {
 
 async function handleSubmit() {
   if (!formRef.value) return
+
+  // 发布前必须完成实名认证
+  if (userStore.user?.authStatus !== 'APPROVED') {
+    ElMessage.warning('发布任务前必须完成实名认证，先去「账号设置」提交认证')
+    return
+  }
 
   const valid = await formRef.value.validate().catch(() => false)
   if (!valid) return
