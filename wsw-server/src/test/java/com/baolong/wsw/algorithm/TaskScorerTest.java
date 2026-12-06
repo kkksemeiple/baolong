@@ -104,6 +104,20 @@ class TaskScorerTest {
     }
 
     @Test
+    @DisplayName("冷启动报酬：常见 2~30 屋币要产生可区分的排序贡献")
+    void coldRewardIsMeaningful() {
+        TaskScorer.BehaviorProfile newUser =
+                new TaskScorer.BehaviorProfile(Map.of(), 0, 0);
+        TaskScorer.Features cheap = new TaskScorer.Features(
+                "PICKUP", 2, 100.0, NOW, NOW.plusHours(24), 0.0);
+        TaskScorer.Features rich = new TaskScorer.Features(
+                "PICKUP", 30, 100.0, NOW, NOW.plusHours(24), 0.0);
+        // 其他因子完全相同，报酬差 28 屋币应带来明显分数差（>0.1）
+        assertTrue(TaskScorer.total(rich, newUser, NOW)
+                - TaskScorer.total(cheap, newUser, NOW) > 0.1);
+    }
+
+    @Test
     @DisplayName("维护者不占便宜：完成率走对数饱和，不会无限拉开差距")
     void doneRateSaturates() {
         assertEquals(0.0, TaskScorer.doneScore(0), 1e-9);

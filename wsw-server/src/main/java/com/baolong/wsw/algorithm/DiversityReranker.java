@@ -12,16 +12,20 @@ import java.util.function.Function;
  * 或者连续十条全是「代取」——这就是刷屏。这里在打分排序之后做一次约束重排：
  * <ul>
  *   <li>前 20 条内，同一发布者最多 2 条</li>
- *   <li>前 20 条内，同一类型最多 3 条</li>
+ *   <li>前 20 条内，同一类型最多 4 条</li>
  * </ul>
  * 被挤下来的条目不会丢，而是按原顺序接在后面。
+ *
+ * <p>类型上限取 4 而不是 3 的原因：系统一共只有六类任务，若上限为 3，
+ * 6×3=18 &lt; 20，前 20 条在数学上不可能填满；取 4 后 6×4=24 ≥ 20，
+ * 既保留“单类型不能霸屏”，又保证推荐列表能排满。
  */
 public final class DiversityReranker {
 
     /** 约束窗口：只对前 20 条生效 */
     public static final int WINDOW = 20;
     public static final int MAX_PER_PUBLISHER = 2;
-    public static final int MAX_PER_TYPE = 3;
+    public static final int MAX_PER_TYPE = 4;
 
     private DiversityReranker() {
     }

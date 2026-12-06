@@ -33,6 +33,7 @@ public class AuthInterceptor implements HandlerInterceptor {
     private static final Pattern[] ANONYMOUS_GET = {
             Pattern.compile("^/tasks$"),
             Pattern.compile("^/tasks/search$"),
+            Pattern.compile("^/tasks/recommend$"),
             Pattern.compile("^/tasks/categories$"),
             Pattern.compile("^/tasks/\\d+$"),
             Pattern.compile("^/posts$"),

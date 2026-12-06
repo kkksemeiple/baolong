@@ -39,8 +39,13 @@ public final class TaskScorer {
     public static final double DUE_WINDOW_HOURS = 168.0;
     /** 完成率对数饱和点 */
     public static final double DONE_SATURATION = 21.0;
-    /** 冷启动里报酬的参考基数 */
-    public static final double COLD_REWARD_BASE = 500.0;
+    /**
+     * 冷启动里报酬的参考基数。
+     * <p>校园任务报酬通常在 2~30 屋币，若用 500 做基数，reward/500 只有 0.004~0.06，
+     * 乘 0.3 后几乎不影响排序。这里取 50 作为“常见任务报酬上限”的参考基数，
+     * 让 5 / 15 / 30 屋币分别得到 0.1 / 0.3 / 0.6 的报酬分，保留可区分度。
+     */
+    public static final double COLD_REWARD_BASE = 50.0;
 
     private TaskScorer() {
     }
