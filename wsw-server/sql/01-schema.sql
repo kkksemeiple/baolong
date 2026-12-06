@@ -370,6 +370,8 @@ CREATE TABLE `report`
     `created_at`   DATETIME        NOT NULL DEFAULT CURRENT_TIMESTAMP,
     `handled_at`   DATETIME                 DEFAULT NULL,
     PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_reporter_task` (`reporter_id`, `task_id`),
+    UNIQUE KEY `uk_reporter_post` (`reporter_id`, `post_id`),
     KEY `idx_status` (`status`, `id`)
 ) ENGINE = InnoDB
   DEFAULT CHARSET = utf8mb4 COMMENT ='举报';

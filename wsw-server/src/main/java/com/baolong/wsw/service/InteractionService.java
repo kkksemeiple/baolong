@@ -21,6 +21,7 @@ import com.baolong.wsw.mapper.TaskMapper;
 import com.baolong.wsw.mapper.UserMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DuplicateKeyException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -290,6 +291,17 @@ public class InteractionService {
             throw BizException.badRequest("证据说明最多 900 字");
         }
 
+        // 同一个用户对同一个任务 / 帖子只能举报一次：不管上一次举报是待处理、
+        // 已成立还是被驳回，都不允许重复提交，避免刷举报把后台淹掉。
+        String what = taskId != null ? "任务" : "帖子";
+        Long duplicated = reportMapper.selectCount(Wrappers.<Report>lambdaQuery()
+                .eq(Report::getReporterId, reporterId)
+                .eq(taskId != null, Report::getTaskId, taskId)
+                .eq(postId != null, Report::getPostId, postId));
+        if (duplicated != null && duplicated > 0) {
+            throw BizException.conflict("您已举报过该" + what + "，请勿重复举报");
+        }
+
         Report report = new Report();
         report.setType(reportType);
         report.setTaskId(taskId);
@@ -301,11 +313,15 @@ public class InteractionService {
         report.setEvidence(proof);
         report.setStatus("PENDING");
         report.setCreatedAt(LocalDateTime.now());
-        reportMapper.insert(report);
+        try {
+            reportMapper.insert(report);
+        } catch (DuplicateKeyException e) {
+            // 并发下两个请求都通过了上面的 selectCount，唯一索引会兜住第二个。
+            throw BizException.conflict("您已举报过该" + what + "，请勿重复举报");
+        }
 
         // 举报不能「石沉大海」：被举报的人要立刻知道自己被举报了（但先不判定对错），
         // 举报人也要收到「已受理」，否则双方都不知道这件事有没有被看见。
-        String what = taskId != null ? "任务" : "帖子";
         String link = taskId != null ? "/tasks/" + taskId : "/forum/" + postId;
         notificationService.push(authorId, com.baolong.wsw.enums.NotifType.SYSTEM,
                 "你的" + what + "被举报了",

@@ -30,6 +30,8 @@ const sending = ref(false)
 /* 举报弹窗 */
 const reportVisible = ref(false)
 const reportSending = ref(false)
+/** 举报成功后就地禁用按钮，避免同页重复举报；刷新后由后端唯一约束兜底 */
+const reportSent = ref(false)
 const reportForm = reactive({ type: 'ILLEGAL_CONTENT', reason: '' })
 const REPORT_TYPES = [
   { value: 'ILLEGAL_CONTENT', label: '违法违禁内容' },
@@ -155,6 +157,10 @@ function toLogin() {
 /* ---------------- 举报 ---------------- */
 function openReport() {
   if (!userStore.isLogin) return toLogin()
+  if (reportSent.value) {
+    ElMessage.warning('您已举报过该帖子，请勿重复举报')
+    return
+  }
   reportForm.type = 'ILLEGAL_CONTENT'
   reportForm.reason = ''
   reportVisible.value = true
@@ -173,6 +179,7 @@ async function submitReport() {
       reason: reportForm.reason.trim(),
     })
     reportVisible.value = false
+    reportSent.value = true
     ElMessage.success('举报已提交，管理员会尽快处理')
   } finally {
     reportSending.value = false
@@ -231,9 +238,9 @@ onMounted(load)
             {{ post.favorited ? '已收藏' : '收藏' }}
           </el-button>
 
-          <el-button size="small" type="danger" plain @click="openReport">
+          <el-button size="small" type="danger" plain :disabled="reportSent" @click="openReport">
             <el-icon class="mr-4"><Warning /></el-icon>
-            举报
+            {{ reportSent ? '已举报' : '举报' }}
           </el-button>
         </div>
       </el-card>

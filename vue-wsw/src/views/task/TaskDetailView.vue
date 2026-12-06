@@ -28,6 +28,8 @@ const userStore = useUserStore()
 const taskId = computed(() => Number(route.params.id))
 const task = ref<Task | null>(null)
 const loading = ref(false)
+/** 举报成功后就地禁用按钮，避免同一页面重复点击；刷新后由后端唯一约束兜底 */
+const reported = ref(false)
 
 /* ---------------- 角色判断 ---------------- */
 const isPublisher = computed(() => task.value?.publisherId === userStore.user?.id)
@@ -312,6 +314,10 @@ async function doDispute() {
 /* ---------------- 举报 ---------------- */
 async function doReport() {
   if (!requireLogin() || !task.value) return
+  if (reported.value) {
+    ElMessage.warning('您已举报过该任务，请勿重复举报')
+    return
+  }
   const targetRole = isPublisher.value ? 'CLAIMANT' : 'PUBLISHER'
   if (isPublisher.value && !task.value.takerId) {
     ElMessage.warning('该任务还没有接单人，无法举报接单人')
@@ -327,6 +333,7 @@ async function doReport() {
       },
     )
     await taskApi.reportTask(task.value.id, { type: 'OTHER', targetRole, reason: value })
+    reported.value = true
     ElMessage.success('举报已提交，我们会尽快处理')
   } catch {
     /* 取消操作 */
@@ -552,8 +559,8 @@ onMounted(load)
           </template>
 
           <!-- 通用：举报 -->
-          <el-button v-if="userStore.isLogin" text type="danger" @click="doReport">
-            举报
+          <el-button v-if="userStore.isLogin" text type="danger" :disabled="reported" @click="doReport">
+            {{ reported ? '已举报' : '举报' }}
           </el-button>
         </div>
 

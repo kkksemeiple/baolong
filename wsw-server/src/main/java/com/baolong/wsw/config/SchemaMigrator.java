@@ -47,6 +47,42 @@ public class SchemaMigrator implements ApplicationRunner {
                         """);
                 log.info("迁移：report 增加 target_role");
             }
+            // 同一用户对同一任务 / 帖子只能举报一次。先清掉历史重复（保留最早一条），
+            // 再补两个唯一索引：task_id/post_id 各自为 NULL 时 MySQL 不参与唯一性判断，
+            // 所以两个索引分别管“任务举报”和“帖子举报”。
+            int dedupTask = jdbcTemplate.update("""
+                    DELETE r1 FROM report r1
+                      JOIN report r2
+                        ON r1.reporter_id = r2.reporter_id
+                       AND r1.task_id = r2.task_id
+                       AND r1.id > r2.id
+                     WHERE r1.task_id IS NOT NULL AND r2.task_id IS NOT NULL
+                    """);
+            int dedupPost = jdbcTemplate.update("""
+                    DELETE r1 FROM report r1
+                      JOIN report r2
+                        ON r1.reporter_id = r2.reporter_id
+                       AND r1.post_id = r2.post_id
+                       AND r1.id > r2.id
+                     WHERE r1.post_id IS NOT NULL AND r2.post_id IS NOT NULL
+                    """);
+            if (dedupTask + dedupPost > 0) {
+                log.info("迁移：清理重复举报 {} 条（任务 {} / 帖子 {}）", dedupTask + dedupPost, dedupTask, dedupPost);
+            }
+            if (!indexExists("report", "uk_reporter_task")) {
+                jdbcTemplate.execute("""
+                        ALTER TABLE report
+                            ADD UNIQUE KEY uk_reporter_task (reporter_id, task_id)
+                        """);
+                log.info("迁移：report 增加唯一索引 uk_reporter_task");
+            }
+            if (!indexExists("report", "uk_reporter_post")) {
+                jdbcTemplate.execute("""
+                        ALTER TABLE report
+                            ADD UNIQUE KEY uk_reporter_post (reporter_id, post_id)
+                        """);
+                log.info("迁移：report 增加唯一索引 uk_reporter_post");
+            }
             // 用户名不存在时也要能记一条失败日志（风控审计），所以 user_id 必须可空
             if (tableExists("login_log") && !columnNullable("login_log", "user_id")) {
                 jdbcTemplate.execute("ALTER TABLE login_log MODIFY COLUMN user_id BIGINT UNSIGNED NULL");
@@ -102,6 +138,16 @@ public class SchemaMigrator implements ApplicationRunner {
                  WHERE TABLE_SCHEMA = DATABASE()
                    AND TABLE_NAME = ?
                 """, Integer.class, table);
+        return count != null && count > 0;
+    }
+
+    private boolean indexExists(String table, String index) {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM information_schema.STATISTICS
+                 WHERE TABLE_SCHEMA = DATABASE()
+                   AND TABLE_NAME = ?
+                   AND INDEX_NAME = ?
+                """, Integer.class, table, index);
         return count != null && count > 0;
     }
 }
