@@ -19,7 +19,7 @@ const loading = ref(false)
 const keyword = ref('')
 const statusFilter = ref('')
 const page = ref(1)
-const size = 10
+const size = ref(10)
 const total = ref(0)
 
 const statusOptions = [
@@ -45,7 +45,7 @@ async function load() {
       keyword: keyword.value || undefined,
       status: statusFilter.value || undefined,
       page: page.value,
-      size,
+      size: size.value,
     })
     list.value = res.list
     total.value = res.total
@@ -61,6 +61,12 @@ function search() {
 
 function changePage(p: number) {
   page.value = p
+  load()
+}
+
+function changeSize(s: number) {
+  size.value = s
+  page.value = 1
   load()
 }
 
@@ -108,7 +114,7 @@ onMounted(load)
 </script>
 
 <template>
-  <el-card shadow="never" class="card">
+  <el-card shadow="never" class="card page-card">
     <div class="toolbar">
       <el-input
         v-model="keyword"
@@ -131,7 +137,8 @@ onMounted(load)
       <span class="total">共 {{ total }} 条</span>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe>
+    <div class="table-wrap">
+    <el-table v-loading="loading" :data="list" stripe height="100%">
       <el-table-column prop="id" label="ID" width="70" />
       <el-table-column label="标题" min-width="240">
         <template #default="{ row }">
@@ -192,14 +199,18 @@ onMounted(load)
         </template>
       </el-table-column>
     </el-table>
+    </div>
 
     <div class="pager">
       <el-pagination
-        layout="prev, pager, next"
-        :current-page="page"
-        :page-size="size"
+        v-model:current-page="page"
+        v-model:page-size="size"
+        background
+        layout="total, sizes, prev, pager, next, jumper"
+        :page-sizes="[10, 20, 50, 100]"
         :total="total"
         @current-change="changePage"
+        @size-change="changeSize"
       />
     </div>
   </el-card>
@@ -208,6 +219,32 @@ onMounted(load)
 <style scoped>
 .card {
   border-radius: 12px;
+}
+
+/* 整屏分页式：卡片撑满主区域，表格占满剩余高度，分页固定在底部 */
+.page-card {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 100px);
+}
+
+.page-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+.pager {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding-top: 12px;
 }
 
 .toolbar {

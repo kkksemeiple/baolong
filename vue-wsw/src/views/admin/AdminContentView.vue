@@ -50,20 +50,69 @@ const reports = ref<Report[]>([])
 const disputes = ref<Dispute[]>([])
 const loading = ref(false)
 
+const auditPage = ref(1)
+const auditSize = ref(10)
+const auditTotal = ref(0)
+const reportPage = ref(1)
+const reportSize = ref(10)
+const reportTotal = ref(0)
+const disputePage = ref(1)
+const disputeSize = ref(10)
+const disputeTotal = ref(0)
+
 /* ---------------- 数据加载 ---------------- */
 async function loadAudits() {
-  const res = await adminApi.fetchAudits({ status: 'PENDING', page: 1, size: 50 })
+  const res = await adminApi.fetchAudits({
+    status: 'PENDING',
+    page: auditPage.value,
+    size: auditSize.value,
+  })
   audits.value = res.list
+  auditTotal.value = res.total
 }
 
 async function loadReports() {
-  const res = await adminApi.fetchReports({ status: 'PENDING', page: 1, size: 50 })
+  const res = await adminApi.fetchReports({
+    status: 'PENDING',
+    page: reportPage.value,
+    size: reportSize.value,
+  })
   reports.value = res.list
+  reportTotal.value = res.total
 }
 
 async function loadDisputes() {
-  const res = await adminApi.fetchDisputes({ page: 1, size: 50 })
+  const res = await adminApi.fetchDisputes({ page: disputePage.value, size: disputeSize.value })
   disputes.value = res.list
+  disputeTotal.value = res.total
+}
+
+function changeAuditPage(p: number) {
+  auditPage.value = p
+  loadAudits()
+}
+function changeAuditSize(s: number) {
+  auditSize.value = s
+  auditPage.value = 1
+  loadAudits()
+}
+function changeReportPage(p: number) {
+  reportPage.value = p
+  loadReports()
+}
+function changeReportSize(s: number) {
+  reportSize.value = s
+  reportPage.value = 1
+  loadReports()
+}
+function changeDisputePage(p: number) {
+  disputePage.value = p
+  loadDisputes()
+}
+function changeDisputeSize(s: number) {
+  disputeSize.value = s
+  disputePage.value = 1
+  loadDisputes()
 }
 
 /**
@@ -180,10 +229,10 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <el-card shadow="never" class="card">
+  <el-card shadow="never" class="card page-card">
     <el-tabs v-model="tab">
       <!-- 待审内容 -->
-      <el-tab-pane :label="`待审内容 (${audits.length})`" name="audit">
+      <el-tab-pane :label="`待审内容 (${auditTotal})`" name="audit">
         <div v-loading="loading">
           <div v-for="item in audits" :key="item.id" class="item">
             <div class="item-head">
@@ -205,11 +254,24 @@ onMounted(loadAll)
           </div>
 
           <el-empty v-if="!loading && !audits.length" description="没有待审核内容" />
+
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="auditPage"
+              v-model:page-size="auditSize"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              :page-sizes="[10, 20, 50]"
+              :total="auditTotal"
+              @current-change="changeAuditPage"
+              @size-change="changeAuditSize"
+            />
+          </div>
         </div>
       </el-tab-pane>
 
       <!-- 举报处理 -->
-      <el-tab-pane :label="`举报 (${reports.length})`" name="report">
+      <el-tab-pane :label="`举报 (${reportTotal})`" name="report">
         <div v-loading="loading">
           <div v-for="item in reports" :key="item.id" class="item">
             <div class="item-head">
@@ -237,11 +299,24 @@ onMounted(loadAll)
           </div>
 
           <el-empty v-if="!loading && !reports.length" description="没有待处理举报" />
+
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="reportPage"
+              v-model:page-size="reportSize"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              :page-sizes="[10, 20, 50]"
+              :total="reportTotal"
+              @current-change="changeReportPage"
+              @size-change="changeReportSize"
+            />
+          </div>
         </div>
       </el-tab-pane>
 
       <!-- 争议仲裁 -->
-      <el-tab-pane :label="`争议 (${disputes.length})`" name="dispute">
+      <el-tab-pane :label="`争议 (${disputeTotal})`" name="dispute">
         <div v-loading="loading">
           <div v-for="d in disputes" :key="d.id" class="item">
             <div class="item-head">
@@ -297,6 +372,19 @@ onMounted(loadAll)
           </div>
 
           <el-empty v-if="!loading && !disputes.length" description="没有争议" />
+
+          <div class="pager">
+            <el-pagination
+              v-model:current-page="disputePage"
+              v-model:page-size="disputeSize"
+              background
+              layout="total, sizes, prev, pager, next, jumper"
+              :page-sizes="[10, 20, 50]"
+              :total="disputeTotal"
+              @current-change="changeDisputePage"
+              @size-change="changeDisputeSize"
+            />
+          </div>
         </div>
       </el-tab-pane>
     </el-tabs>
@@ -345,6 +433,39 @@ onMounted(loadAll)
 <style scoped>
 .card {
   border-radius: 10px;
+}
+
+/* 整屏分页式：卡片撑满主区域，标签页内容区内部滚动，分页放在列表末尾 */
+.page-card {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 100px);
+}
+
+.page-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-card :deep(.el-tabs) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.page-card :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.pager {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 0 8px;
 }
 
 .item {

@@ -84,7 +84,7 @@ const txFilters = reactive({ userId: undefined as number | undefined, transType:
 const txList = ref<RecentTransaction[]>([])
 const txTotal = ref(0)
 const txPage = ref(1)
-const txPageSize = 8
+const txPageSize = ref(8)
 const txLoading = ref(false)
 
 const TX_TYPE_OPTIONS = [
@@ -108,7 +108,7 @@ async function loadTxs(reset = false) {
       transType: txFilters.transType || undefined,
       keyword: txFilters.keyword.trim() || undefined,
       page: txPage.value,
-      size: txPageSize,
+      size: txPageSize.value,
     })
     txList.value = res.list
     txTotal.value = res.total
@@ -350,10 +350,10 @@ onMounted(() => {
           </button>
 
           <el-pagination
-            v-if="txTotal > txPageSize"
             v-model:current-page="txPage"
+            background
             class="tx-pager"
-            layout="prev, pager, next"
+            layout="total, prev, pager, next"
             :page-size="txPageSize"
             :total="txTotal"
             small

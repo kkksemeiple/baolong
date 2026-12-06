@@ -15,6 +15,9 @@ const list = ref<AdminUserRow[]>([])
 const loading = ref(false)
 const keyword = ref('')
 const statusFilter = ref<UserStatus | ''>('')
+const page = ref(1)
+const size = ref(10)
+const total = ref(0)
 
 const statusOptions = Object.entries(USER_STATUS_META)
   // 已注销账号不再出现在列表里，筛选条件也不提供这一项
@@ -30,14 +33,32 @@ async function load() {
     const res = await adminApi.fetchAdminUsers({
       keyword: keyword.value || undefined,
       status: (statusFilter.value || undefined) as UserStatus | undefined,
-      page: 1,
-      size: 20,
+      page: page.value,
+      size: size.value,
     })
     // 后端已按 DELETED 过滤；前端再兜一层，防止旧后端/缓存把已注销账号带出来
     list.value = res.list.filter((u) => u.status !== 'DELETED')
+    total.value = res.total
   } finally {
     loading.value = false
   }
+}
+
+/** 条件变化时从第一页重新查 */
+function search() {
+  page.value = 1
+  load()
+}
+
+function changePage(p: number) {
+  page.value = p
+  load()
+}
+
+function changeSize(s: number) {
+  size.value = s
+  page.value = 1
+  load()
 }
 
 /** 封禁：必须填写原因 */
@@ -112,23 +133,25 @@ onMounted(load)
 </script>
 
 <template>
-  <el-card shadow="never" class="card">
+  <el-card shadow="never" class="card page-card">
     <div class="toolbar">
       <el-input
         v-model="keyword"
         placeholder="搜索账号或昵称"
         clearable
         class="w-220"
-        @keyup.enter="load"
+        @keyup.enter="search"
       />
-      <el-select v-model="statusFilter" placeholder="全部状态" clearable class="w-140" @change="load">
+      <el-select v-model="statusFilter" placeholder="全部状态" clearable class="w-140" @change="search">
         <el-option v-for="o in statusOptions" :key="o.value" :label="o.label" :value="o.value" />
       </el-select>
-      <el-button type="primary" plain @click="load">查询</el-button>
+      <el-button type="primary" plain @click="search">查询</el-button>
       <el-button text :icon="'Refresh'" @click="load">刷新</el-button>
+      <span class="total">共 {{ total }} 条</span>
     </div>
 
-    <el-table v-loading="loading" :data="list" stripe>
+    <div class="table-wrap">
+    <el-table v-loading="loading" :data="list" stripe height="100%">
       <el-table-column label="用户" min-width="180">
         <template #default="{ row }">
           <div class="user-cell">
@@ -236,12 +259,58 @@ onMounted(load)
         </template>
       </el-table-column>
     </el-table>
+    </div>
+
+    <div class="pager">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="size"
+        background
+        layout="total, sizes, prev, pager, next, jumper"
+        :page-sizes="[10, 20, 50, 100]"
+        :total="total"
+        @current-change="changePage"
+        @size-change="changeSize"
+      />
+    </div>
   </el-card>
 </template>
 
 <style scoped>
 .card {
   border-radius: 10px;
+}
+
+/* 整屏分页式：卡片撑满主区域，表格占满剩余高度，分页固定在底部 */
+.page-card {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 100px);
+}
+
+.page-card :deep(.el-card__body) {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+}
+
+.pager {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
+.total {
+  margin-left: auto;
+  font-size: 13px;
+  color: #909399;
 }
 
 .toolbar {
