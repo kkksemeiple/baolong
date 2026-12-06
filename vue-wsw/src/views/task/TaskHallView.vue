@@ -43,6 +43,14 @@ const recommend = ref<Task[]>([])
 const RECOMMEND_HIDDEN_KEY = 'wsw_recommend_hidden'
 const showRecommend = ref(localStorage.getItem(RECOMMEND_HIDDEN_KEY) !== '1')
 
+/** 推荐默认展示 3 个，点“查看更多推荐”后展开到 6 个 */
+const RECOMMEND_PREVIEW = 3
+const RECOMMEND_TOTAL = 6
+const recommendExpanded = ref(false)
+const visibleRecommend = computed(() =>
+  recommendExpanded.value ? recommend.value : recommend.value.slice(0, RECOMMEND_PREVIEW),
+)
+
 function toggleRecommend() {
   showRecommend.value = !showRecommend.value
   localStorage.setItem(RECOMMEND_HIDDEN_KEY, showRecommend.value ? '0' : '1')
@@ -120,7 +128,7 @@ async function loadMore() {
 async function loadRecommend() {
   if (!userStore.isLogin) return
   try {
-    recommend.value = await taskApi.fetchRecommendedTasks(3)
+    recommend.value = await taskApi.fetchRecommendedTasks(RECOMMEND_TOTAL)
   } catch {
     recommend.value = []
   }
@@ -256,13 +264,18 @@ watch(
       </div>
       <div v-show="showRecommend" class="grid">
         <TaskCard
-          v-for="t in recommend"
+          v-for="t in visibleRecommend"
           :key="`rec-${t.id}`"
           :task="t"
           @click="goDetail"
           @favorite="handleFavorite"
           @claim="handleClaim"
         />
+      </div>
+      <div v-if="showRecommend && recommend.length > RECOMMEND_PREVIEW" class="recommend-more">
+        <el-button text type="primary" size="small" @click="recommendExpanded = !recommendExpanded">
+          {{ recommendExpanded ? '收起更多' : `查看更多推荐（还有 ${recommend.length - RECOMMEND_PREVIEW} 个）` }}
+        </el-button>
       </div>
     </section>
 
@@ -382,6 +395,12 @@ watch(
   font-size: 15px;
   font-weight: 600;
   color: var(--wsw-primary);
+}
+
+.recommend-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
 }
 
 /* 筛选栏 */
