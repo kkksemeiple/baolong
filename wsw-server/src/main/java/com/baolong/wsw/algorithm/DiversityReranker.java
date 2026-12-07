@@ -14,7 +14,7 @@ import java.util.function.Function;
  *   <li>前 20 条内，同一发布者最多 2 条</li>
  *   <li>前 20 条内，同一类型最多 4 条</li>
  * </ul>
- * 被挤下来的条目不会丢，而是按原顺序接在后面。
+ * 被挤下来的条目不会丢：先按原顺序接在前 20 条之后，再追加其余未处理条目。
  *
  * <p>类型上限取 4 而不是 3 的原因：系统一共只有六类任务，若上限为 3，
  * 6×3=18 &lt; 20，前 20 条在数学上不可能填满；取 4 后 6×4=24 ≥ 20，
@@ -46,11 +46,9 @@ public final class DiversityReranker {
         Map<Long, Integer> publisherCount = new HashMap<>();
         Map<String, Integer> typeCount = new HashMap<>();
 
-        for (T item : sorted) {
-            if (result.size() >= WINDOW) {
-                result.add(item);
-                continue;
-            }
+        int i = 0;
+        for (; i < sorted.size() && result.size() < WINDOW; i++) {
+            T item = sorted.get(i);
             Long publisher = publisherOf.apply(item);
             String type = typeOf.apply(item);
 
@@ -64,7 +62,11 @@ public final class DiversityReranker {
             publisherCount.merge(publisher, 1, Integer::sum);
             typeCount.merge(type, 1, Integer::sum);
         }
+        // 前 20 条填满后，被约束挤下来的条目仍保持原分数顺序，接着排在前 20 条后面，
+        // 然后才是尚未检查的剩余条目。不能把 deferred 全部挪到整个列表末尾，
+        // 否则高分但被多样性挤下的任务会排到低分任务后面。
         result.addAll(deferred);
+        result.addAll(sorted.subList(i, sorted.size()));
         return result;
     }
 }

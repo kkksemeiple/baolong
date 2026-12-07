@@ -26,7 +26,7 @@ import java.util.Map;
  * <ol>
  *   <li>取候选池（待接单 / 未过期 / 无承接人，上限 200）</li>
  *   <li>用 {@link TaskScorer} 给每条任务打 6 因子加权分</li>
- *   <li>用 {@link DiversityReranker} 做多样性重排（同发布者 ≤2、同类型 ≤3）</li>
+ *   <li>用 {@link DiversityReranker} 做多样性重排（同发布者 ≤2、同类型 ≤4）</li>
  * </ol>
  *
  * <p>用户历史行为不足 3 次时走冷启动公式，不假装「懂你」。

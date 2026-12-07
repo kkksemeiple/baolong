@@ -72,6 +72,37 @@ class DiversityRerankerTest {
     }
 
     @Test
+    @DisplayName("前20条填满后，被挤下的高分条目排在剩余低分条目之前")
+    void deferredHighScoreComesBeforeRemainingTail() {
+        List<Item> sorted = new ArrayList<>();
+        // 分数最高的 5 条都来自发布者 7：前两条进窗口，后三条被多样性挤下
+        for (int i = 0; i < 5; i++) {
+            sorted.add(new Item(7L, "A" + i, i));
+        }
+        // 后面 20 条来自不同发布者/不同虚构类型，足以填满窗口，并留下 seq 23、24 两条尾巴
+        for (int i = 0; i < 20; i++) {
+            sorted.add(new Item(100L + i, "B" + i, 5 + i));
+        }
+
+        List<Item> result = DiversityReranker.rerank(
+                sorted, Item::publisher, Item::type);
+
+        assertEquals(25, result.size(), "重排不能丢任务");
+        // 前 20 条：seq 0、1 + seq 5~22
+        assertEquals(0, result.get(0).seq());
+        assertEquals(1, result.get(1).seq());
+        assertEquals(5, result.get(2).seq());
+        assertEquals(22, result.get(19).seq());
+        // 被挤下的高分 seq 2、3、4 应排在第 21~23 位，而不是列表末尾
+        assertEquals(2, result.get(20).seq());
+        assertEquals(3, result.get(21).seq());
+        assertEquals(4, result.get(22).seq());
+        // 最后才是未处理的低分尾巴 seq 23、24
+        assertEquals(23, result.get(23).seq());
+        assertEquals(24, result.get(24).seq());
+    }
+
+    @Test
     @DisplayName("单条或空列表原样返回")
     void edgeCases() {
         assertEquals(0, DiversityReranker.rerank(
