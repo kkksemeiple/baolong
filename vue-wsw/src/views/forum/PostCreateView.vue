@@ -21,13 +21,16 @@ const tagOptions = ['学习交流', '生活求助', '经验分享', '失物招�
 const form = reactive({
   title: '',
   content: '',
-  tags: [] as string[],
+  category: '',
 })
 
 const rules: FormRules = {
   title: [
     { required: true, message: '请输入标题', trigger: 'blur' },
     { min: 5, max: 50, message: '标题为 5-50 个字', trigger: 'blur' },
+  ],
+  category: [
+    { required: true, message: '请选择一个分类', trigger: 'change' },
   ],
   content: [
     { required: true, message: '请输入正文', trigger: 'blur' },
@@ -52,7 +55,7 @@ async function handleSubmit() {
     const post = await forumApi.createPost({
       title: form.title,
       content: form.content,
-      tags: form.tags,
+      tags: [form.category],
     })
     ElMessage.success('发布成功')
     router.replace(`/forum/${post.id}`)
@@ -76,8 +79,8 @@ async function handleSubmit() {
           <el-input v-model="form.title" maxlength="50" show-word-limit placeholder="一句话概括你想说的" />
         </el-form-item>
 
-        <el-form-item label="板块">
-          <el-select v-model="form.tags" multiple placeholder="选择 1-2 个板块（可选）" class="w-full">
+        <el-form-item label="分类" prop="category">
+          <el-select v-model="form.category" placeholder="选择 1 个分类" class="w-full">
             <el-option v-for="t in tagOptions" :key="t" :label="t" :value="t" />
           </el-select>
         </el-form-item>

@@ -21,7 +21,7 @@ const sortBy = ref<'LATEST' | 'HOT'>('LATEST')
 const keyword = ref('')
 
 /** 常用板块，点一下即筛选 */
-const tags = ['全部', '学习交流', '生活求助', '经验分享', '失物招领']
+const tags = ['全部', '学习交流', '生活求助', '经验分享', '失物招领', '闲聊']
 const activeTag = ref('全部')
 
 async function load() {
