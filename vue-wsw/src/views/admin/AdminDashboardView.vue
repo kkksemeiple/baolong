@@ -146,26 +146,6 @@ onMounted(load)
           <div class="coin-value">{{ formatNumber(overview.coinDebt) }}</div>
         </div>
       </div>
-
-      <el-alert
-        :type="balanced ? 'success' : 'error'"
-        :closable="false"
-        show-icon
-        class="mt-16"
-      >
-        <template #title>
-          恒等式校验：流通 {{ overview.coinCirculating }} + 冻结 {{ overview.coinFrozen }} =
-          {{ overview.coinCirculating + overview.coinFrozen }}，
-          发行 {{ overview.coinIssued }} − 回收 {{ overview.coinRecycled }} +
-          欠款 {{ overview.coinDebt }} =
-          {{ overview.coinIssued - overview.coinRecycled + overview.coinDebt }}
-        </template>
-        <template #default>
-          发行 = 注册赠送 + 管理员发币 + 正向冲正；回收 = 违约金扣罚 + 负向冲正。
-          欠款是平台应收（罚金中尚未扣到的部分），不属于流通货币，所以加在等式右侧；
-          旧写法把它加在左侧，会让每笔欠款 D 的两边相差 2D。
-        </template>
-      </el-alert>
     </el-card>
 
     <!-- 趋势图 -->
