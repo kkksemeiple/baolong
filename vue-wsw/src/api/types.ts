@@ -424,6 +424,8 @@ export interface Conversation {
   lastMessage: string
   lastMessageAt: string
   unreadCount: number
+  /** 对方账号是否已注销；已注销仍可看历史，但不能继续发消息 */
+  peerDeleted?: boolean
 }
 
 /** 消息 */

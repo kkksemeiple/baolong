@@ -10,6 +10,7 @@ import com.baolong.wsw.entity.Task;
 import com.baolong.wsw.entity.User;
 import com.baolong.wsw.entity.UserCredit;
 import com.baolong.wsw.enums.MsgType;
+import com.baolong.wsw.enums.UserStatus;
 import com.baolong.wsw.mapper.ConversationMapper;
 import com.baolong.wsw.mapper.MessageMapper;
 import com.baolong.wsw.mapper.TaskMapper;
@@ -260,11 +261,13 @@ public class MessageService {
                         .eq(Message::getToUserId, userId)
                         .eq(Message::getReadFlag, false));
         TaskDto.UserBrief peerBrief = null;
+        boolean peerDeleted = peer != null && UserStatus.DELETED.name().equals(peer.getStatus());
         if (peer != null) {
             UserCredit credit = userCreditMapper.selectById(peerId);
             int score = credit == null || credit.getCreditScore() == null
                     ? 100 : (int) Math.round(credit.getCreditScore().doubleValue());
-            peerBrief = new TaskDto.UserBrief(peer.getId(), peer.getNickname(),
+            String peerName = peerDeleted ? peer.getUsername() : peer.getNickname();
+            peerBrief = new TaskDto.UserBrief(peer.getId(), peerName,
                     peer.getAvatar(), score);
         }
         return new MessageDto.ConversationVO(
@@ -274,19 +277,22 @@ public class MessageService {
                 peerBrief,
                 conversation.getLastMessage(),
                 conversation.getLastMessageAt(),
-                unread == null ? 0 : unread);
+                unread == null ? 0 : unread,
+                peerDeleted);
     }
 
     private MessageDto.MessageVO toVO(Message message, Long userId) {
         // 发送者的昵称/头像随消息一起下发：前端不再依赖本地缓存的用户信息，
         // 即使同一浏览器的另一个标签页把 localStorage 覆盖了，气泡上的名字也不会错。
         User from = userMapper.selectById(message.getFromUserId());
+        String fromName = from == null ? null
+                : (UserStatus.DELETED.name().equals(from.getStatus()) ? from.getUsername() : from.getNickname());
         return new MessageDto.MessageVO(
                 message.getId(),
                 message.getConversationId(),
                 message.getFromUserId(),
                 message.getToUserId(),
-                from == null ? null : from.getNickname(),
+                fromName,
                 from == null ? null : from.getAvatar(),
                 message.getContent(),
                 message.getContentType(),

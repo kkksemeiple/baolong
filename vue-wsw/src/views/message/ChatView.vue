@@ -30,6 +30,7 @@ const draft = ref('')
 const scrollRef = ref<HTMLElement>()
 
 const active = computed(() => conversations.value.find((c) => c.id === activeId.value) ?? null)
+const peerDeleted = computed(() => active.value?.peerDeleted === true)
 
 /**
  * 自己发的消息靠右显示。
@@ -81,6 +82,7 @@ async function openConversation(id: number) {
     const target = conversations.value.find((c) => c.id === id)
     if (target) target.unreadCount = 0
     await appStore.refreshUnread()
+    await appStore.refreshMessageUnread()
     await scrollToBottom()
   } finally {
     loadingMsgs.value = false
@@ -90,7 +92,7 @@ async function openConversation(id: number) {
 /** 发送消息 */
 async function handleSend() {
   const content = draft.value.trim()
-  if (!content || !activeId.value) return
+  if (!content || !activeId.value || peerDeleted.value) return
 
   sending.value = true
   try {
@@ -188,6 +190,8 @@ async function initFromQuery() {
 
 onMounted(async () => {
   await loadConversations()
+  await appStore.refreshMessageUnread()
+  appStore.dismissMessageDot()
   await initFromQuery()
   startPolling()
 })
@@ -261,7 +265,7 @@ watch(activeId, () => {
               <div>
                 <div class="peer-name">{{ active.peer?.nickname }}</div>
                 <!-- 会话是按「人」建的，不再按任务区分，这里不再显示任务名 -->
-                <div class="peer-sub">一对一私聊</div>
+                <div class="peer-sub">{{ peerDeleted ? '账号已注销，历史记录仅可查看' : '一对一私聊' }}</div>
               </div>
             </div>
           </header>
@@ -298,7 +302,7 @@ watch(activeId, () => {
             <EmptyState v-if="!loadingMsgs && !messages.length" text="还没有聊天记录，打个招呼吧" />
           </div>
 
-          <footer class="composer">
+          <footer v-if="!peerDeleted" class="composer">
             <el-input
               v-model="draft"
               type="textarea"
@@ -310,6 +314,9 @@ watch(activeId, () => {
             />
             <el-button type="primary" :loading="sending" @click="handleSend">发送</el-button>
           </footer>
+          <div v-else class="chat-disabled">
+            对方账号已注销，无法继续发送消息，仅可查看历史记录。
+          </div>
         </template>
 
         <EmptyState v-else text="选择一个会话开始聊天" />
@@ -512,6 +519,15 @@ watch(activeId, () => {
   gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid #ebeef5;
+}
+
+.chat-disabled {
+  padding: 14px 16px;
+  border-top: 1px solid #ebeef5;
+  background: #fafafa;
+  color: #909399;
+  font-size: 13px;
+  text-align: center;
 }
 
 @media (max-width: 820px) {

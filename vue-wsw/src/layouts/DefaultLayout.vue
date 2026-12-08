@@ -62,6 +62,9 @@ async function handleCommand(command: string) {
     router.push('/login')
     return
   }
+  if (command === '/messages') {
+    appStore.dismissMessageDot()
+  }
   router.push(command)
 }
 
@@ -71,6 +74,7 @@ onMounted(async () => {
   try {
     await userStore.fetchMe()
     await appStore.refreshUnread()
+    await appStore.refreshMessageUnread()
   } catch {
     // 失败不阻塞页面
   }
@@ -138,9 +142,11 @@ onMounted(async () => {
             <!-- 用户菜单 -->
             <el-dropdown trigger="click" @command="handleCommand">
               <div class="user-entry">
-                <el-avatar :size="32" :src="userStore.user?.avatar ?? undefined">
-                  {{ userStore.displayName.slice(0, 1) }}
-                </el-avatar>
+                <el-badge :is-dot="appStore.showMessageDot" class="user-avatar-badge">
+                  <el-avatar :size="32" :src="userStore.user?.avatar ?? undefined">
+                    {{ userStore.displayName.slice(0, 1) }}
+                  </el-avatar>
+                </el-badge>
                 <span class="user-name">{{ userStore.displayName }}</span>
                 <span class="credit">{{ userStore.creditScore }} 分</span>
                 <el-icon><ArrowDown /></el-icon>

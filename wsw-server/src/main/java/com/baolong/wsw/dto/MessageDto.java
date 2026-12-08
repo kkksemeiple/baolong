@@ -25,7 +25,8 @@ public final class MessageDto {
             TaskDto.UserBrief peer,
             String lastMessage,
             LocalDateTime lastMessageAt,
-            Long unreadCount
+            Long unreadCount,
+            Boolean peerDeleted
     ) {
     }
 

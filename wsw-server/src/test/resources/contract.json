@@ -38,6 +38,7 @@
       "lastMessage",
       "lastMessageAt",
       "peer",
+      "peerDeleted",
       "taskId",
       "taskTitle",
       "unreadCount"

@@ -111,12 +111,6 @@ watch(
           </div>
         </div>
 
-        <div v-if="detail.totalClaims < 20" class="smooth-tip">
-          <el-icon><InfoFilled /></el-icon>
-          样本不足 20 单，以上比率已按新手保护值（完成率 90%、准时率 90%、评价 4.5、争议/取消 5%）平滑，
-          所以会出现「完成率 72% 但完成单数 0」这种看起来矛盾的数字——单量够了就会自动切到真实值。
-        </div>
-
         <el-alert type="info" :closable="false" class="formula">
           分数 = 120 × (0.30×完成率 + 0.25×准时率 + 0.25×平均评价/5 + 0.10×(1−争议率) + 0.10×(1−取消率))
           <div class="formula-sub">
@@ -223,19 +217,6 @@ watch(
   margin-top: 3px;
   font-size: 12px;
   color: #c0c4cc;
-}
-
-.smooth-tip {
-  display: flex;
-  gap: 6px;
-  align-items: flex-start;
-  margin: 0 0 14px;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: #fdf6ec;
-  color: #b88230;
-  font-size: 12px;
-  line-height: 1.6;
 }
 
 .formula {
