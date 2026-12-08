@@ -19,6 +19,7 @@ public enum ResultCode {
     TOKEN_EXPIRED(40101, "登录已过期，请重新登录"),
     FORBIDDEN(40300, "没有权限执行该操作"),
     CREDIT_LIMIT(40301, "信用不足，暂时无法接单"),
+    CREDIT_POST_LIMIT(40302, "信誉分低于60分，暂时无法发帖"),
     NOT_FOUND(40400, "资源不存在"),
     TASK_NOT_FOUND(40401, "任务不存在"),
 

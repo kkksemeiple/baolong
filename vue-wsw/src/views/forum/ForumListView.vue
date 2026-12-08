@@ -53,6 +53,10 @@ function goCreate() {
     ElMessage.warning('发帖前必须完成实名认证，先去「账号设置」提交认证')
     return
   }
+  if ((userStore.user?.creditScore ?? 100) < 60) {
+    ElMessage.warning('信誉分低于60分，暂时无法发帖，请先提升信誉分')
+    return
+  }
   router.push('/forum/create')
 }
 

@@ -2,6 +2,7 @@ package com.baolong.wsw.service;
 
 import com.baolong.wsw.common.BizException;
 import com.baolong.wsw.common.CursorPage;
+import com.baolong.wsw.common.ResultCode;
 import com.baolong.wsw.dto.ForumDto;
 import com.baolong.wsw.entity.Favorite;
 import com.baolong.wsw.entity.Post;
@@ -133,6 +134,12 @@ public class ForumService {
         if (author == null
                 || !com.baolong.wsw.enums.AuthStatus.APPROVED.name().equals(author.getAuthStatus())) {
             throw BizException.badRequest("发帖前必须完成实名认证，请先到「账号设置」提交认证并等待审核通过");
+        }
+        // 信誉分低于 60 分的账户不能发帖（60~79 分仍可正常参与社区）
+        UserCredit credit = userCreditMapper.selectById(userId);
+        if (credit != null && credit.getCreditScore() != null
+                && credit.getCreditScore().doubleValue() < 60.0) {
+            throw BizException.of(ResultCode.CREDIT_POST_LIMIT);
         }
         // 欠款满 7 天仍未补齐的账户不能发帖
         walletService.requireNotDebtOverdue(userId);
