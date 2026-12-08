@@ -265,7 +265,7 @@ onMounted(load)
               <div class="reply-actions">
                 <el-button text size="small" @click="setReplyTarget(r)">回复</el-button>
                 <el-button
-                  v-if="r.authorId === userStore.user?.id"
+                  v-if="r.authorId === userStore.user?.id || userStore.isAdmin"
                   text
                   size="small"
                   type="danger"

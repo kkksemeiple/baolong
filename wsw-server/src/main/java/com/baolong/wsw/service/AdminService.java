@@ -9,6 +9,7 @@ import com.baolong.wsw.entity.AdminOpLog;
 import com.baolong.wsw.entity.AuditItem;
 import com.baolong.wsw.entity.Dispute;
 import com.baolong.wsw.entity.Post;
+import com.baolong.wsw.entity.PostReply;
 import com.baolong.wsw.entity.Report;
 import com.baolong.wsw.entity.Task;
 import com.baolong.wsw.entity.User;
@@ -270,6 +271,31 @@ public class AdminService {
         }
     }
 
+    /**
+     * 注销用户时同步隐藏其社区内容：帖子置 DELETED，回帖置 DELETED 并回退 reply_count。
+     * 否则帖子详情仍会展示“已注销用户”的发言，且回复计数对不上。
+     */
+    private void hideUserForumContent(Long userId) {
+        List<PostReply> replies = postReplyMapper.selectList(Wrappers.<PostReply>lambdaQuery()
+                .eq(PostReply::getAuthorId, userId)
+                .eq(PostReply::getStatus, "NORMAL"));
+        for (PostReply reply : replies) {
+            reply.setStatus("DELETED");
+            postReplyMapper.updateById(reply);
+            if (reply.getPostId() != null) {
+                postMapper.incrReply(reply.getPostId(), -1);
+            }
+        }
+        List<Post> posts = postMapper.selectList(Wrappers.<Post>lambdaQuery()
+                .eq(Post::getAuthorId, userId)
+                .eq(Post::getStatus, "NORMAL"));
+        for (Post post : posts) {
+            post.setStatus("DELETED");
+            post.setUpdatedAt(LocalDateTime.now());
+            postMapper.updateById(post);
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void ban(Long adminId, Long userId, String reason) {
         User user = requireUser(userId);
@@ -301,6 +327,7 @@ public class AdminService {
         assertCanManageUser(adminId, user, "删除");
         // 注销后任务若仍留在大厅，会被推荐/列表继续展示，且报酬一直冻结在已注销账户里。
         closeOpenTasksForUser(userId, "发布者账号注销，任务自动取消");
+        hideUserForumContent(userId);
         // 软删除：置为 DELETED 并清掉可识别信息，保留行与外键引用；
         // 用户管理列表与统计口径会过滤 DELETED，所以删除后该用户直接“消失”。
         // 这里必须用显式 UpdateWrapper 写 null：全局 update-strategy=not_null 会让
