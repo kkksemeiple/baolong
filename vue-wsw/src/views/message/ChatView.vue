@@ -33,8 +33,8 @@ const active = computed(() => conversations.value.find((c) => c.id === activeId.
 
 /**
  * 自己发的消息靠右显示。
- * 以服务端下发的 mine 为准：同一个浏览器开两个标签页时 localStorage 会互相覆盖，
- * 拿本地缓存的用户 id 去比，就会出现「两边消息都在同一侧、人名也对不上」。
+ * 以服务端下发的 mine 为准：标签页切换账号后，本地缓存的用户 id 可能与会话
+ * 实际请求身份不一致，拿它去比就会出现「两边消息都在同一侧、人名也对不上」。
  */
 function isMine(msg: Message) {
   if (typeof msg.mine === 'boolean') return msg.mine

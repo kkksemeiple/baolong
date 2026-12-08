@@ -1,6 +1,9 @@
 /**
- * 登录凭证的本地存储
- * 单独抽出来，便于将来从 localStorage 换成 cookie 或内存存储时只改一处。
+ * 登录凭证的标签页级存储
+ *
+ * 使用 sessionStorage 而不是 localStorage：localStorage 在同一浏览器的所有
+ * 标签页之间共享，登录第二个账号会覆盖第一个账号的 token。sessionStorage
+ * 按标签页隔离，刷新仍保留，关闭标签页后自动清除。
  */
 
 const TOKEN_KEY = 'wsw_token'
@@ -8,28 +11,28 @@ const USER_KEY = 'wsw_user'
 
 /** 读取凭证 */
 export function getToken(): string {
-  return localStorage.getItem(TOKEN_KEY) ?? ''
+  return sessionStorage.getItem(TOKEN_KEY) ?? ''
 }
 
 /** 保存凭证 */
 export function setToken(token: string): void {
-  localStorage.setItem(TOKEN_KEY, token)
+  sessionStorage.setItem(TOKEN_KEY, token)
 }
 
 /** 清除凭证（退出登录、凭证失效时调用） */
 export function clearToken(): void {
-  localStorage.removeItem(TOKEN_KEY)
-  localStorage.removeItem(USER_KEY)
+  sessionStorage.removeItem(TOKEN_KEY)
+  sessionStorage.removeItem(USER_KEY)
 }
 
 /** 缓存用户信息，刷新页面时可先渲染再静默更新 */
 export function setCachedUser(user: unknown): void {
-  localStorage.setItem(USER_KEY, JSON.stringify(user))
+  sessionStorage.setItem(USER_KEY, JSON.stringify(user))
 }
 
 /** 读取缓存的用户信息 */
 export function getCachedUser<T>(): T | null {
-  const raw = localStorage.getItem(USER_KEY)
+  const raw = sessionStorage.getItem(USER_KEY)
   if (!raw) return null
   try {
     return JSON.parse(raw) as T
