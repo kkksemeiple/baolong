@@ -47,9 +47,10 @@ const xTicks = computed(() => {
   const picks = n <= 6 ? [...Array(n).keys()] : [0, 5, 10, 15, 20, 25, n - 1]
   return [...new Set(picks)].map((i) => {
     const percent = n === 1 ? 0 : (i / (n - 1)) * 100
+    const point = trend.value[i]!
     return {
-      key: trend.value[i].date,
-      label: trend.value[i].date.slice(5),
+      key: point.date,
+      label: point.date.slice(5),
       style: {
         left: `${percent}%`,
         transform: i === 0 ? 'none' : i === n - 1 ? 'translateX(-100%)' : 'translateX(-50%)',
